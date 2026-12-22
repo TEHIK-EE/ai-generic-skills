@@ -127,6 +127,15 @@ select* column is not allowed without it.
 
 {{NEEDS_COORDINATION_LIST}}
 
+## Technologies outside the matrix rows
+
+The project uses the technologies below, but no component row of the IT
+Profile covers them, so they have no verdict and are not in the counts. Per
+the IT Profile selection principles, components and products not mentioned
+require prior agreement with the TEHIK architectural council.
+
+{{OUTSIDE_MATRIX_LIST}}
+
 ## Items needing human verification (INSUFFICIENT_INFO)
 
 These component categories cannot be confirmed from source code alone.
@@ -150,14 +159,18 @@ or contract verification.
   matrix's distinctions between "the matrix prefers this", "the matrix
   accepts this with coordination", and "the matrix forbids this".
 - An `UNAPPROVED` verdict means the project uses a technology not listed in
-  the matrix at all. Per the IT Profile selection principles, "All
-  components and products not mentioned require prior agreement with the
-  TEHIK architectural council."
+  any choice column, and no matrix comment gives it a verdict. Per the IT
+  Profile selection principles, "All components and products not mentioned
+  require prior agreement with the TEHIK architectural council."
 - Confidence levels are `HIGH` (direct evidence), `MEDIUM` (strong
   inference), `LOW` (best-effort guess; reviewer should verify).
 - Sections of the IT Profile that cannot be statically audited (Servers
   hardware standard, top-level selection principles, governance points,
   AI Profile) are listed under "Out of scope" rather than scored.
+- An unlisted tool that only adds to a listed technology and does not replace
+  it (e.g. Checkstyle next to SonarQube) does not set the verdict of its row.
+  Programming languages are judged by the application code, unless a script
+  language is in the *Do not select* column. Both are named in the notes.
 
 ## Provenance
 
@@ -245,6 +258,11 @@ reader sees *why* coordination is required (e.g. "footnote [1] — must be
 coordinated with TEHIK architect") and the matrix column the choice is in (or "row comment" when it is in none). If there are zero, write "No
 coordination items."
 
+## {{OUTSIDE_MATRIX_LIST}}
+
+One bullet per technology collected in step 5, item 7 of SKILL.md: name, `file:line` evidence, what it is used for, and the row it is closest to.
+If there are none, write "None found."
+
 ## {{UNKNOWN_ITEMS_LIST}}
 
 Roll up every INSUFFICIENT_INFO verdict in the same shape. The
@@ -257,7 +275,8 @@ Roll up every INSUFFICIENT_INFO verdict in the same shape. The
 
 Group by layer, in component-id order. Pull one recommendation per
 non-PREFERRED component (the recommendation already lives in the
-per-component block; this section is a layer-grouped index of them).
+per-component block; this section is a layer-grouped index of them). After
+the layers, add one entry per technology in `{{OUTSIDE_MATRIX_LIST}}`.
 
 **Do not assert specific verdict counts in narrative prose** (e.g. "the
 eight INSUFFICIENT_INFO items", "the three coordination items"). The

@@ -141,6 +141,8 @@ Capture, where present:
 - **Database access** (driver, ORM, migration tool: JPA/Hibernate/jOOQ,
   Flyway/Liquibase, Prisma, Alembic, raw SQL). Names matter — the matrix
   distinguishes Liquibase (preferred) from Flyway (acceptable).
+- **Caches, message brokers, engines** and other runtime products (Ehcache,
+  Valkey, RabbitMQ, a rules or workflow engine), with `file:line`.
 - **Frontend** (build tool, framework: webpack, Vite, Angular, React,
   Next.js — Next.js needs coordination per the matrix).
 - **Logging library / observability stack** (logback, log4j, winston,
@@ -271,9 +273,19 @@ all of that layer's components, so the gap is visible.
    missing.
 6. Roll up unknowns: every INSUFFICIENT_INFO verdict, in component-id
    order.
-7. Build a recommendations list: pull recommendations from FORBIDDEN /
+7. List the technologies that no row covers. Each subagent sees only its own
+   layer, so only you can notice them. Go through the pre-flight intel and the
+   `Notes:` lines, and collect every cache, data store, message broker, engine,
+   server or platform the project uses whose job no component row of the
+   matrix is about (e.g. Ehcache). Compare with the rows of **all** parsed
+   layers, also the ones that were skipped or failed: a missing verdict does
+   not mean that the matrix has no row. Ordinary libraries, and supporting
+   tools already named in the notes of their own row, do not belong in this
+   list. These items get no verdict and do not change the counts.
+8. Build a recommendations list: pull recommendations from FORBIDDEN /
    UNAPPROVED / NEEDS_COORDINATION findings, deduplicate near-identical
-   ones, group by layer.
+   ones, group by layer. Add one for each technology from item 7:
+   bring it to the TEHIK architectural council for prior agreement.
 
 ## Step 6: Write the report — must be SELF-CONTAINED
 
