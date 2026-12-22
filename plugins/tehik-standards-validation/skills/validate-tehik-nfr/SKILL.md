@@ -101,13 +101,24 @@ Capture, where present:
 - **Repository hint about app type** (presence of UI source, public-facing
   web routes, API-only signals).
 
-Format the fact sheet as ~10-30 lines of bullet points. Save it to the
-audit's working directory so each subagent prompt can embed it verbatim.
+Format the fact sheet as ~10-30 lines of bullet points. Save it as
+`intel.md` in the audit's working directory. Every subagent reads that file.
+
+Every subagent starts from this sheet, so one wrong line misleads all of them:
+
+- Take each fact from the code or the configuration and add its `file:line`.
+  Open the file, a listing from git history or a README is not enough.
+- When only the README says it, write "README says" in front of it.
+- State facts, not verdicts, and leave out what you did not check.
+- Do not write secret values or personal data.
 
 ## Step 2: Fetch the NFR document
 
-Run the bundled fetch script. It tries live → cached → bundled snapshot in
-that order, computes a sha256, and emits provenance metadata.
+Run the bundled fetch script. It uses the cached copy when that is
+less than 24 hours old and not older in version than the bundled snapshot.
+Otherwise it downloads the live document, and falls back to the older cached
+copy and then to the bundled snapshot. It also computes a sha256 and emits
+provenance metadata.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/validate-tehik-nfr/scripts/fetch_nfrs.py"
@@ -179,14 +190,15 @@ For sections 2 through 12 (NOT section 1):
 
 1. Read `references/subagent-brief.md`.
 2. Replace every `{{...}}` placeholder using the per-section data from
-   `manifest.json` and the project intel. Resolve `{{COMMON_RULES_PATH}}`
+   `manifest.json`. `{{PROJECT_INTEL_PATH}}` is the absolute path of
+   `<workdir>/intel.md`. Resolve `{{COMMON_RULES_PATH}}`
    to the absolute path of
    `${CLAUDE_PLUGIN_ROOT}/references/auditor-common.md` so the subagent
    receives a concrete path it can `Read`.
 3. Spawn one Agent in the same message per section, all in parallel.
    Use `subagent_type: tehik-standards-validation:nfr-section-auditor` —
-   the agent is pinned to Sonnet and locked to read-only tools (Read,
-   Grep, Glob, Bash), so do not override the subagent type unless the
+   the agent is pinned to Sonnet and has only Read, Grep, Glob and Bash
+   (Bash also writes its findings file), so do not override the subagent type unless the
    user explicitly asks for a different model or wider tool access.
    Each subagent must write its findings to
    `<workdir>/findings/section-NN.md` so a partial run can be resumed
@@ -207,14 +219,19 @@ all of that section's NFRs, so the gap is visible.
 ## Step 6: Aggregate findings
 
 1. Read every `findings/section-NN.md` produced by the subagents.
-2. Tally verdict counts (PASS / FAIL / PARTIAL / NOT_APPLICABLE /
-   INSUFFICIENT_INFO) across all audited sections.
-3. Build the "Document introduction (not audited)" block from the section 1
+2. **Review the verdicts** as
+   `${CLAUDE_PLUGIN_ROOT}/references/verdict-review.md` says: open the cited
+   lines for every FAIL verdict and for a sample of the rest, and add reviewer
+   notes. Do this before any roll-up. The roll-ups in steps 5-7 include the
+   reviewer verdicts and recommendations, as that file describes.
+3. Tally verdict counts (PASS / FAIL / PARTIAL / NOT_APPLICABLE /
+   INSUFFICIENT_INFO) across all audited sections, from the status lines.
+4. Build the "Document introduction (not audited)" block from the section 1
    JSON: list each item (1.1-1.6) with its title and English text. State
    that the Estonian text is authoritative.
-4. Roll up critical issues: every FAIL verdict, in section order.
-5. Roll up unknowns: every INSUFFICIENT_INFO verdict, in section order.
-6. Build a recommendations list: pull recommendations from FAIL/PARTIAL
+5. Roll up critical issues: every FAIL verdict, in section order.
+6. Roll up unknowns: every INSUFFICIENT_INFO verdict, in section order.
+7. Build a recommendations list: pull recommendations from FAIL/PARTIAL
    findings, deduplicate near-identical ones, group by section.
 
 ## Step 7: Write the report — must be SELF-CONTAINED
@@ -237,7 +254,8 @@ single source of truth for the audit. That means:
 - For every audited NFR (sections 2-12), the report must contain its full
   structured block — the H3/H4 heading, the requirement summary, the
   status line, the confidence line, the evidence bullets with concrete
-  `file:line` references, and the recommendation when non-PASS. Copy the
+  `file:line` references, the recommendation when the status needs one, and the
+  reviewer note if there is one. Copy the
   block from the subagent's `findings/section-NN.md` verbatim; do not
   paraphrase it into a one-paragraph section summary.
 - Section-level narrative summaries (the "this section had X PASSes, the
@@ -253,7 +271,7 @@ single source of truth for the audit. That means:
 Concrete shape per audited NFR (matches what the subagent wrote):
 
 ```
-### NFR 4.6 — Log entries must be in JSON format
+### NFR 8.6 — Log entries are in JSON format
 - **Status:** PARTIAL
 - **Confidence:** HIGH
 - **Evidence:**
@@ -271,7 +289,7 @@ Before declaring success or deleting any working artifacts:
 
 1. **Count NFR blocks in the report.** Count headings shaped like
    `### NFR <id>` (or `#### NFR <id>` — whichever you used consistently),
-   where `<id>` is the requirement number, e.g. `4.6` or `5.3.1`. The total
+   where `<id>` is the requirement number, e.g. `8.6` or `5.3.1`. The total
    must equal `total_nfrs` from `manifest.json` (sections 2-12, group
    headings and section 1 items excluded) minus any sections skipped at
    the user's request. If the count is short, the report is incomplete.
@@ -364,6 +382,10 @@ working directory first rather than mixing old and new findings.
   fingerprint in the report will reveal if a stale snapshot was used.
 - `references/subagent-brief.md` — per-section subagent prompt template.
 - `references/report-template.md` — final report skeleton.
+- `${CLAUDE_PLUGIN_ROOT}/references/auditor-common.md` — rules for all auditors,
+  shared with the sibling skill.
+- `${CLAUDE_PLUGIN_ROOT}/references/verdict-review.md` — how the orchestrator
+  reviews the verdicts, shared with the sibling skill.
 
 ## Future skills in this plugin
 
