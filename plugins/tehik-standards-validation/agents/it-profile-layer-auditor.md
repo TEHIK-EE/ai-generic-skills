@@ -139,7 +139,9 @@ aggregator parses by heading levels — do not deviate.
 Header notes:
 
 - The component name in the heading must be copied **verbatim** from
-  the matrix — cross-referencing the original document depends on it.
+  the `name` field in the layer JSON (the English name from the
+  bilingual matrix cell) — cross-referencing the original document
+  depends on it.
 - One block per component in the layer. Components for which the
   project genuinely has no relevant tech are `NOT_USED`, not omitted.
 

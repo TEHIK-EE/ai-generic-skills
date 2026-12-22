@@ -42,9 +42,10 @@ the matrix layer by layer and classifies the project's actual choices into
 the seven verdicts below.
 
 {{TOTAL_COMPONENTS}} component categories across {{LAYER_COUNT}} layers were
-audited. The IT Profile's *Servers* hardware standard and the
-*Technical-requirement selection principles* are intentionally **out of
-scope** for a static repository audit (see below).
+audited. The IT Profile's *Servers* hardware standard, the
+*Technical-requirement selection principles*, the *General* governance
+points and the *AI Profile* are intentionally **out of scope** for a static
+repository audit (see below).
 
 | Verdict | Count | % of audited | Meaning |
 |---------|------:|-------------:|---------|
@@ -80,11 +81,22 @@ exist and were not silently ignored.
 ## Out of scope: General governance
 
 The IT Profile's "General" section lists policy-level governance points
-(centralized procurement, architectural council approvals, annual review).
-These are not project-level checks; they describe how the IT Profile itself
-is maintained.
+(goals, deviations for box products, annual review by the architectural
+council, licence type and governance model as selection criteria). These
+are not project-level checks; they describe how the IT Profile is applied
+and maintained.
 
 {{GENERAL_GOVERNANCE_LIST}}
+
+## Out of scope: AI Profile
+
+The IT Profile's "AI Profile" section sets organisation-level rules for AI
+tools and model services (allowed assistants, coding agents, API platforms
+and providers, restrictions, data protection, logging, compliance). They
+govern how AI is used and procured, so a static repository audit does not
+score them.
+
+{{AI_PROFILE_LIST}}
 
 ## Layer findings
 
@@ -144,8 +156,8 @@ or contract verification.
 - Confidence levels are `HIGH` (direct evidence), `MEDIUM` (strong
   inference), `LOW` (best-effort guess; reviewer should verify).
 - Sections of the IT Profile that cannot be statically audited (Servers
-  hardware standard, top-level selection principles, governance points)
-  are listed under "Out of scope" rather than scored.
+  hardware standard, top-level selection principles, governance points,
+  AI Profile) are listed under "Out of scope" rather than scored.
 
 ## Provenance
 
@@ -279,7 +291,12 @@ expect the row to exist.
 - **{{SELECTION_PRINCIPLES_LIST}}** — same shape, from
   `out_of_scope.selection_principles`.
 - **{{GENERAL_GOVERNANCE_LIST}}** — same shape, from
-  `out_of_scope.general`.
+  `out_of_scope.general`. Render `children` as nested bullets.
+- **{{AI_PROFILE_LIST}}** — one `- **<category>:** <text>` bullet per row
+  in `out_of_scope.ai_profile`. When the pre-flight intel found an AI model
+  integration, add a final bullet naming it (e.g. "Project integration
+  found: `openai` SDK in `package.json:23`. Check it against the API
+  platform, provider and restriction rows.").
 
 ## Verdict count placeholders
 

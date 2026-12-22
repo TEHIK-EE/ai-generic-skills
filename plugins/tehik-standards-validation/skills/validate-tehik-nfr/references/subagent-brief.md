@@ -34,8 +34,8 @@ here. The whole point of this split is to have one source of truth per rule.
 - `{{SECTION_TITLE}}` — human title (e.g. `Logging`)
 - `{{SECTION_MD_PATH}}` — absolute path to the per-section markdown chunk
 - `{{PROJECT_ROOT}}` — absolute path to the project being audited
-- `{{APP_TYPE}}` — one of `self_service`, `websites`, `cots`, `unknown`
-- `{{APP_TYPE_HUMAN}}` — readable form for the report (e.g. `self-service application`)
+- `{{APP_TYPE}}` — one of `custom`, `cots`, `unknown`
+- `{{APP_TYPE_HUMAN}}` — readable form for the report (e.g. `custom development`, `box (COTS) product`)
 - `{{PROJECT_INTEL}}` — pre-flight fact sheet from the orchestrator (10-30 lines)
 - `{{FINDINGS_OUTPUT_PATH}}` — absolute path the subagent must write its findings to
 - `{{NFR_SOURCE_URL}}` — upstream URL captured from fetch_nfrs.py
@@ -59,10 +59,11 @@ non-functional requirements against the software project rooted at
    confidence ladder, evidence discipline, findings-file mechanic.
 2. **The NFR section to audit:** `{{SECTION_MD_PATH}}` — a Markdown table
    chunk with the upstream preamble. Every NFR row is shaped
-   `| **{{SECTION_NUMBER}}.M** | <requirement> | <explanation> | <e-Government CFR> | <Self-service> | <Websites> | <COTS> | <Responsible> | <Tested by> |`.
+   `| **<id>** | <Nõude sisu> | <Seletused> | <Requirement content> | <Explanations> | <Applies to box products> |`.
+   The Estonian columns are authoritative, the English ones informative.
 
-A `V` in an applicability column means the NFR applies to that application
-type; an empty cell means it does not. The project's application type is
+Every NFR applies to custom development. A `V` in the last column means the
+NFR also applies to a box (COTS) product. The project's application type is
 **{{APP_TYPE_HUMAN}}** (`{{APP_TYPE}}`).
 
 ### Pre-flight project intel

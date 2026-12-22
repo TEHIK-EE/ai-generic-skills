@@ -32,8 +32,8 @@ Pick exactly one of these for each NFR row in your section:
 - **FAIL** — concrete evidence shows the requirement is violated.
 - **PARTIAL** — some aspects are met, others aren't, OR the requirement
   is met in some parts of the codebase but not consistently.
-- **NOT_APPLICABLE** — the NFR's applicability column for the project's
-  application type is blank, OR the requirement references a feature
+- **NOT_APPLICABLE** — the project is a box (COTS) product and the NFR's
+  box-product column is blank, OR the requirement references a feature
   this project does not have (e.g. "if using LDAP" when the project
   does not use LDAP). State the applicability reason briefly.
 - **INSUFFICIENT_INFO** — the requirement cannot be verified from the
@@ -47,18 +47,17 @@ the appender to `LogstashEncoder` in
 
 ## Applicability filter
 
-The NFR table tags each requirement with applicability columns:
-`Self-service`, `Websites`, `COTS product`. A `V` in a column means the
-NFR applies to that application type; an empty cell means it does not.
+Every NFR applies to custom development. The last column of the table
+("Kehtib karbitootele / Applies to box products") marks with `V` the NFRs
+that also apply to a box (COTS) product.
 
 The dispatch prompt tells you the project's application type via
-`{{APP_TYPE}}` (one of `self_service`, `websites`, `cots`, `unknown`):
+`{{APP_TYPE}}` (one of `custom`, `cots`, `unknown`):
 
-- For a specific app type: NFRs without a `V` in that column are
+- `custom` or `unknown`: audit every NFR in the section.
+- `cots`: NFRs without a `V` in the box-product column are
   `NOT_APPLICABLE` — do not waste tool calls investigating them. State
-  "applicability column blank for {{APP_TYPE}}" as the reason.
-- For `unknown`: audit every NFR that has at least one `V` in any
-  applicability column.
+  "does not apply to box products" as the reason.
 
 ## Output format
 
@@ -73,7 +72,7 @@ aggregator parses by heading levels — do not deviate.
 **Application type:** {{APP_TYPE_HUMAN}}
 **Verdict counts:** PASS=… FAIL=… PARTIAL=… NOT_APPLICABLE=… INSUFFICIENT_INFO=…
 
-### NFR {{SECTION_NUMBER}}.1 — <one-line summary of the requirement>
+### NFR <id> — <one-line summary of the requirement>
 
 - **Status:** PASS | FAIL | PARTIAL | NOT_APPLICABLE | INSUFFICIENT_INFO
 - **Confidence:** HIGH | MEDIUM | LOW
@@ -83,33 +82,53 @@ aggregator parses by heading levels — do not deviate.
 - **Recommendation:** <only when status is not PASS; otherwise omit this line>
 - **Notes:** <optional, only if a caveat is worth surfacing>
 
-### NFR {{SECTION_NUMBER}}.2 — …
+### NFR <id> — …
 
 (same shape, one block per NFR in section order)
 ```
 
 Header notes:
 
-- The one-line summary after the em-dash is for human scanning. The
-  verdict applies to the original requirement language exactly as
-  written upstream — do not paraphrase the canonical text into the
-  summary.
+- The one-line summary after the em-dash is a short English phrase
+  (at most about 10 words) for human scanning, based on the English
+  column, e.g. `Comments in source code are in English`. Do not copy
+  the full requirement text, in either language, into the heading. The
+  verdict still applies to the requirement exactly as written upstream,
+  with the Estonian text authoritative.
+- Write the rest of the findings (evidence, recommendation, notes) in
+  English.
+- `<id>` is the requirement number exactly as in the first column, e.g.
+  `4.6` or, in section 5, `5.3.1`.
 - One block per NFR in the section. Do not merge multiple NFRs into one
   block, and do not skip rows silently — `NOT_APPLICABLE` exists for
   rows that don't apply.
+- Section 5 group-heading rows (5.3-5.23: bold title plus purpose, with
+  the requirements numbered 5.3.1, 5.3.2, …) are context, not NFRs. Give
+  them no block.
 
 ## NFR-specific gotchas
 
-- Some NFRs in sections 4-7 (logging, monitoring, source code,
-  deployment) span runtime concerns. If the requirement is fundamentally
+- Each row carries the Estonian text (authoritative) and the English
+  translation (informative). Verdict against the requirement as written.
+  If the two differ, the Estonian text prevails (MFN 1.6): mention the
+  difference under **Notes**.
+- Some NFRs in sections 6-8 and 12 (database, CI/CD, observability,
+  availability and recovery) span runtime concerns. If the requirement is fundamentally
   about runtime behaviour and the source tree cannot answer it, that is
   `INSUFFICIENT_INFO`, not `FAIL`. The reader must verify out-of-band.
 - Some NFRs are restatements of the same concern at different abstraction
   levels (e.g. "logs must be in JSON" and "log entries must be parseable
   by ELK"). Verdict each one against its own canonical text — do not
   collapse them.
-- "Tested by" and "Responsible" columns in the upstream table are
-  metadata, not part of the requirement. Do not score against them.
+- Requirements that point to external standards (3.16 X-Road, 3.18
+  e-Government CFR, 3.19 IT Profile, 3.20 interoperability framework,
+  4.1 WCAG, 9.4 OWASP ASVS) often need dedicated tooling or manual
+  review. Score what the source tree shows and use `INSUFFICIENT_INFO`
+  for the rest, with a note on how to verify. For 3.19 point to the
+  `validate-tehik-it-profile` skill.
+- Some explanations mark the row as "Soovituslik nõue" / "Recommended
+  requirement". Verdict them normally and mention in **Notes** that the requirement is
+  a recommendation.
 
 ## What to return to the orchestrator
 

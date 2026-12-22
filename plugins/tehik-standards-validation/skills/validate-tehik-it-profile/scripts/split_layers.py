@@ -2,9 +2,11 @@
 """
 Split the TEHIK IT Profile Markdown document into per-layer files.
 
-The upstream document (IT-profiil.en.md) is one large 5-column compatibility
-matrix grouped into technology layers (Client, Presentation, Application,
-Persistence, Infrastructure, Other Aspects). Trying to evaluate every layer
+The upstream document (IT-profiil.md, version 4.x and later) is bilingual
+(Estonian with English in parentheses or in a parallel column). Its core is
+one large 5-column compatibility matrix grouped into technology layers
+(Client, Presentation, Application, Persistence, Infrastructure, Other
+Aspects). Trying to evaluate every layer
 in one context window blows up; this script chunks the matrix so each layer
 can be handed to its own subagent.
 
@@ -18,9 +20,10 @@ For every layer it writes:
 
 It also writes:
   out/manifest.json        - index of every layer with component counts plus
-                              an out_of_scope block (Servers hardware standard
-                              and the technical-requirement selection
-                              principles), and document provenance carried in.
+                              an out_of_scope block (General governance, the
+                              technical-requirement selection principles, the
+                              Servers hardware standard and the AI Profile),
+                              and document provenance carried in.
 
 The script does not decide what is in or out of scope - the orchestrator
 acknowledges out_of_scope content in the final report; this script only
@@ -35,16 +38,22 @@ import re
 import sys
 
 
-HEADER_CELL_PATTERN = re.compile(r"\*\*\s*Component\s*\*\*", re.IGNORECASE)
-SERVERS_HEADING = re.compile(r"^##\s+Servers\b", re.IGNORECASE)
-GENERAL_HEADING = re.compile(r"^##\s+General\b", re.IGNORECASE)
-TECH_REQ_HEADING = re.compile(r"^##\s+Technical requirements", re.IGNORECASE)
-APPLIES_HEADING = re.compile(r"^##\s+Applies to building", re.IGNORECASE)
-NUMBERED_TOP = re.compile(r"^\s*(\d+)\.\s+(.*)$")
-NUMBERED_NESTED = re.compile(r"^\s{4,}(\d+)\.\s+(.*)$")
-TRAILING_TABLE_PIPES = re.compile(r"\s*\|\s*(?:\|\s*)+$")
+HEADER_CELL_PATTERN = re.compile(r"\bComponent\b", re.IGNORECASE)
+# Section headings are bilingual: "## <Estonian> / <English>".
+GENERAL_HEADING = re.compile(r"^##\s+(?:.+?/\s*)?General\b", re.IGNORECASE)
+TECH_REQ_HEADING = re.compile(r"^##\s+.*\bTechnical requirements\b", re.IGNORECASE)
+APPLIES_HEADING = re.compile(r"^##\s+.*\bApplies to building\b", re.IGNORECASE)
+SERVERS_HEADING = re.compile(r"^##\s+(?:.+?/\s*)?Servers\b", re.IGNORECASE)
+AI_PROFILE_HEADING = re.compile(r"^##\s+.*\bAI Profile\b", re.IGNORECASE)
+VERSION_LINE = re.compile(r"\bVersion\s*:\s*([0-9][0-9.]*)", re.IGNORECASE)
+TOP_ITEM_ID = re.compile(r"^(\d+)\.$")
+CHILD_ITEM_ID = re.compile(r"^(\d+)\.(\d+)$")
 FOOTNOTE_REF = re.compile(r"\[(\d+)\]")
 FOOTNOTE_DEF_START = re.compile(r"^\s*\[(\d+)\]\s*(.*)$")
+
+
+class UnsupportedFormatError(ValueError):
+    """The document does not have the IT Profile 4.x bilingual structure."""
 
 
 def slugify(text: str) -> str:
@@ -86,6 +95,27 @@ def is_layer_separator(cells: list[str]) -> bool:
     if not rest_empty:
         return False
     return first_raw.startswith("**") and first_raw.endswith("**") and len(first_raw) >= 4
+
+
+def english_part(text: str) -> str:
+    """Return the English name from "Estonian (English)", honouring nested parentheses.
+
+    "Esitluskihi raamistik (Presentation framework (View))" -> "Presentation framework (View)".
+    Text without a trailing parenthetical is returned unchanged.
+    """
+    s = text.strip()
+    if not s.endswith(")"):
+        return s
+    depth = 0
+    for i in range(len(s) - 1, -1, -1):
+        if s[i] == ")":
+            depth += 1
+        elif s[i] == "(":
+            depth -= 1
+            if depth == 0:
+                inner = s[i + 1:-1].strip()
+                return inner if s[:i].strip() else s
+    return s
 
 
 def unescape_brackets(text: str) -> str:
@@ -172,7 +202,10 @@ def find_table_header(lines: list[str]) -> int:
             continue
         if any(HEADER_CELL_PATTERN.search(c) for c in cells):
             return i
-    raise ValueError("Could not locate the matrix table header (looked for a cell containing 'Component')")
+    raise UnsupportedFormatError(
+        "Could not locate the matrix table header (looked for a cell containing 'Component'). "
+        "The document is not in the IT Profile 4.x bilingual format."
+    )
 
 
 def index_for(headers: list[str], substring: str) -> int | None:
@@ -183,97 +216,107 @@ def index_for(headers: list[str], substring: str) -> int | None:
     return None
 
 
-def collect_numbered_items(lines: list[str], start_idx: int) -> tuple[list[dict], int]:
+def collect_table_rows(lines: list[str], heading_idx: int) -> list[list[str]]:
+    """Return the data rows of the first table after a heading (header and separator skipped)."""
+    rows: list[list[str]] = []
+    in_table = False
+    for line in lines[heading_idx + 1:]:
+        if line.startswith("#"):
+            break
+        cells = split_pipes(line)
+        if cells is None:
+            if in_table:
+                break
+            continue
+        if not in_table:
+            in_table = True  # header row
+            continue
+        if is_separator_row(cells) or is_empty_row(cells):
+            continue
+        rows.append(cells)
+    return rows
+
+
+def collect_numbered_table(lines: list[str], heading_idx: int) -> list[dict]:
     """
-    From start_idx, collect a numbered list (1. ..., 2. ...) and any nested
-    items (   1. ..., indented). Stop when a non-list-looking line appears.
-    Returns (items, next_idx).
+    Parse a "| Nr / No. | Eesti | English |" table into numbered items.
+
+    Rows numbered "N." are top-level items, rows numbered "N.M" are children
+    of the preceding top-level item.
     """
     items: list[dict] = []
-    i = start_idx
-    while i < len(lines):
-        raw = lines[i]
-        if raw.strip() == "":
-            i += 1
-            continue
-        if raw.lstrip().startswith("#"):
-            break
-        if raw.lstrip().startswith("|"):
-            break
-        m_top = NUMBERED_TOP.match(raw)
-        m_nested = NUMBERED_NESTED.match(raw)
-        if m_top and not m_nested:
-            text = m_top.group(2).strip()
-            text = TRAILING_TABLE_PIPES.sub("", text).strip()
-            items.append({"text": text, "children": []})
-        elif m_nested and items:
-            text = m_nested.group(2).strip()
-            text = TRAILING_TABLE_PIPES.sub("", text).strip()
-            items[-1]["children"].append(text)
-        else:
-            # tolerate stray lines (e.g. continuation prose) by appending to
-            # the most recent item if any, otherwise drop
-            stripped = raw.strip()
-            stripped = TRAILING_TABLE_PIPES.sub("", stripped).strip()
-            if items and stripped:
-                if items[-1]["children"]:
-                    items[-1]["children"][-1] += " " + stripped
-                else:
-                    items[-1]["text"] += " " + stripped
-            elif stripped:
-                # no anchor, ignore quietly
-                pass
-        i += 1
-    return items, i
+    for cells in collect_table_rows(lines, heading_idx):
+        number = strip_bold(cells[0])
+        text_et = strip_bold(cells[1]) if len(cells) > 1 else ""
+        text_en = strip_bold(cells[2]) if len(cells) > 2 else ""
+        if TOP_ITEM_ID.match(number):
+            items.append({"id": number, "text": text_en, "text_et": text_et, "children": []})
+        elif CHILD_ITEM_ID.match(number) and items:
+            items[-1]["children"].append({"id": number, "text": text_en, "text_et": text_et})
+    return items
+
+
+def collect_category_table(lines: list[str], heading_idx: int) -> list[dict]:
+    """Parse a "| Kategooria / Category | Eesti | English |" table."""
+    items: list[dict] = []
+    for cells in collect_table_rows(lines, heading_idx):
+        category_et, _, category_en = strip_bold(cells[0]).partition(" / ")
+        items.append({
+            "category": (category_en or category_et).strip(),
+            "category_et": category_et.strip(),
+            "text": cells[2] if len(cells) > 2 else "",
+            "text_et": cells[1] if len(cells) > 1 else "",
+        })
+    return items
+
+
+def flatten_first_item(items: list[dict]) -> list[dict]:
+    """The document nests a list under one heading item ("Hardware standard"). Return the children."""
+    if items and items[0]["children"]:
+        return [{**c, "children": []} for c in items[0]["children"]]
+    return items
 
 
 def parse(md_text: str) -> dict:
     lines = md_text.splitlines()
     title = ""
     version = ""
-    for line in lines[:10]:
-        if line.startswith("# ") and not title:
-            title = line[2:].strip()
-        m = re.match(r"^\*\*\s*Version:\s*(.+?)\s*\*\*\s*$", line)
+    title_idx = next((i for i, line in enumerate(lines) if line.startswith("# ")), None)
+    if title_idx is None:
+        raise UnsupportedFormatError("Could not find the document title (a '# ' heading)")
+    title = lines[title_idx][2:].strip()
+    first_section_idx = next(
+        (i for i in range(title_idx + 1, len(lines)) if lines[i].startswith("## ")), len(lines)
+    )
+    title_block = lines[title_idx:first_section_idx]
+    for line in title_block:
+        m = VERSION_LINE.search(line)
         if m:
-            version = m.group(1).strip()
+            version = m.group(1)
+            break
 
     general: list[dict] = []
     selection_principles: list[dict] = []
     servers: list[dict] = []
-    preamble_lines: list[str] = []
+    ai_profile: list[dict] = []
+    applies_idx: int | None = None
 
     for i, line in enumerate(lines):
         if GENERAL_HEADING.match(line):
-            general, _ = collect_numbered_items(lines, i + 1)
+            general = collect_numbered_table(lines, i)
         elif TECH_REQ_HEADING.match(line):
-            # The first numbered item is "The principles of selection..." with
-            # nested children that are the actual five principles. Flatten so
-            # the report just shows the principles list.
-            items, _ = collect_numbered_items(lines, i + 1)
-            if items and items[0].get("children"):
-                selection_principles = [{"text": c, "children": []} for c in items[0]["children"]]
-            else:
-                selection_principles = items
+            selection_principles = flatten_first_item(collect_numbered_table(lines, i))
         elif SERVERS_HEADING.match(line):
-            items, _ = collect_numbered_items(lines, i + 1)
-            # Same flattening trick: the doc nests the items under "Hardware standard"
-            if items and items[0].get("children"):
-                servers = [{"text": c, "children": []} for c in items[0]["children"]]
-            else:
-                servers = items
+            servers = flatten_first_item(collect_numbered_table(lines, i))
+        elif AI_PROFILE_HEADING.match(line):
+            ai_profile = collect_category_table(lines, i)
         elif APPLIES_HEADING.match(line):
-            preamble_lines = lines[: i + 1]
-
-    if not preamble_lines:
-        # Fall back: everything before the table header
-        try:
-            header_idx = find_table_header(lines)
-            preamble_lines = lines[:header_idx]
-        except ValueError:
-            preamble_lines = lines[:30]
+            applies_idx = i
 
     header_idx = find_table_header(lines)
+    # Preamble for each layer chunk: the title block plus the matrix heading and
+    # the status legend between that heading and the matrix itself.
+    preamble_lines = title_block + (lines[applies_idx:header_idx] if applies_idx is not None else [])
     header_cells = split_pipes(lines[header_idx]) or []
     sep_idx = header_idx + 1
     if sep_idx >= len(lines) or not is_separator_row(split_pipes(lines[sep_idx]) or []):
@@ -288,7 +331,7 @@ def parse(md_text: str) -> dict:
     col_forb = index_for(header_cells, "do not select")
     col_comm = index_for(header_cells, "comments")
     if any(c is None for c in (col_pref, col_acc, col_forb, col_comm)):
-        raise ValueError(
+        raise UnsupportedFormatError(
             f"Matrix header missing one of the expected columns: "
             f"preferred={col_pref} acceptable={col_acc} do_not_select={col_forb} comments={col_comm}"
         )
@@ -311,7 +354,8 @@ def parse(md_text: str) -> dict:
             layer_seq += 1
             current = {
                 "number": layer_seq,
-                "title": strip_bold(cells[0]),
+                "title": english_part(strip_bold(cells[0])),
+                "title_bilingual": strip_bold(cells[0]),
                 "header_line": line,
                 "component_lines": [],
                 "components": [],
@@ -326,6 +370,7 @@ def parse(md_text: str) -> dict:
             current = {
                 "number": layer_seq,
                 "title": "Unnamed Layer",
+                "title_bilingual": "Unnamed Layer",
                 "header_line": "",
                 "component_lines": [],
                 "components": [],
@@ -337,7 +382,8 @@ def parse(md_text: str) -> dict:
             continue
         component = {
             "id": f"{current['number']}.{len(current['components']) + 1}",
-            "name": name,
+            "name": english_part(name),
+            "name_bilingual": name,
             "preferred": parse_choice_cell(cells[col_pref] if col_pref is not None and col_pref < len(cells) else ""),
             "acceptable": parse_choice_cell(cells[col_acc] if col_acc is not None and col_acc < len(cells) else ""),
             "forbidden": parse_choice_cell(cells[col_forb] if col_forb is not None and col_forb < len(cells) else ""),
@@ -357,6 +403,7 @@ def parse(md_text: str) -> dict:
             "general": general,
             "selection_principles": selection_principles,
             "servers": servers,
+            "ai_profile": ai_profile,
         },
     }
 
@@ -393,7 +440,11 @@ def main() -> int:
     args = p.parse_args()
 
     md_text = args.doc_path.read_text(encoding="utf-8")
-    parsed = parse(md_text)
+    try:
+        parsed = parse(md_text)
+    except UnsupportedFormatError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
 
     if not parsed["layers"]:
         print("ERROR: parsed 0 layers - upstream document may have changed structure", file=sys.stderr)
