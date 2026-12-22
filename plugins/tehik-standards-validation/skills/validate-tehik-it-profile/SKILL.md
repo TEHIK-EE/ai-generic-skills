@@ -81,21 +81,27 @@ The IT Profile is a compatibility matrix, not a list of pass/fail
 requirements. Every component category gets exactly one of:
 
 - **PREFERRED** — project uses a Preferred-column technology.
-- **ACCEPTABLE** — project uses an Acceptable-column technology with no
-  footnote attached.
-- **NEEDS_COORDINATION** — project uses an Acceptable choice flagged with
-  `[N]`, where the footnote says it must be coordinated (typically `Must
-  be coordinated with TEHIK architect`). Compliance is conditional on that
-  coordination existing.
-- **FORBIDDEN** — project uses a Do-not-select technology. Direct violation.
-- **UNAPPROVED** — project uses a technology not listed anywhere in the
-  matrix. Per the IT Profile selection principles: "All components and
+- **ACCEPTABLE** — project uses an Acceptable-column technology and no
+  footnote requires coordination, or uses a Do-not-select technology in a
+  way its footnote explicitly allows.
+- **NEEDS_COORDINATION** — the footnote of the technology says it must be
+  coordinated (typically `Must be coordinated with TEHIK architect`),
+  whichever column it is in. Compliance is conditional on that coordination
+  existing.
+- **FORBIDDEN** — project uses a Do-not-select technology and no footnote
+  allows that use. Direct violation.
+- **UNAPPROVED** — project uses a technology not listed in any of the
+  three choice columns, and no matrix comment gives it a verdict. Per the IT Profile selection principles: "All components and
   products not mentioned require prior agreement with the TEHIK
   architectural council."
 - **NOT_USED** — the project does not use any technology in this category
   (e.g. backend-only services have no Mobile client OS).
 - **INSUFFICIENT_INFO** — cannot be verified from source alone (deployment
   choices, infrastructure-level concerns, contractual matters).
+
+The column gives the default verdict and the footnote text can change it. For
+example, Hibernate is in the Do-not-select column, but its footnote allows it
+as the JPA provider. The full rules are in the layer auditor agent.
 
 This taxonomy is wider than the NFR skill's PASS/FAIL/PARTIAL because the
 matrix preserves a real distinction between "preferred", "acceptable", and
@@ -171,7 +177,16 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/validate-tehik-it-profile/scripts/fetch_it
 ```
 
 Capture the JSON output — its `path`, `url`, `source`, `sha256`,
-`fetched_at`, and `fallback_reason` fields all flow into the final report.
+`fetched_at` and `fallback_reason` fields flow into the final report.
+Write the provenance as `source` plus `fetched_at` when it is not null, e.g.
+`cached, downloaded 2026-12-22T18:14:10Z`.
+`upstream_moved` decides whether to ask the user, see below.
+
+If `fallback_reason` is not null, tell the user right away, before step 3,
+which copy is used (`source`, `fetched_at`) and why. If `upstream_moved` is
+true, the download address in the plugin is outdated and a newer version of the
+document may exist: ask the user whether to continue with this copy, and
+recommend updating the plugin.
 
 Pass `--refresh` if the user explicitly asks for a fresh download. Pass
 `--offline` if they say they're disconnected.

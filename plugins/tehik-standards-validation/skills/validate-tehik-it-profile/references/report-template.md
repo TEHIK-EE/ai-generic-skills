@@ -50,10 +50,10 @@ repository audit (see below).
 | Verdict | Count | % of audited | Meaning |
 |---------|------:|-------------:|---------|
 | PREFERRED | {{COUNT_PREFERRED}} | {{PCT_PREFERRED}} | Project uses a Preferred-column choice |
-| ACCEPTABLE | {{COUNT_ACCEPTABLE}} | {{PCT_ACCEPTABLE}} | Project uses an Acceptable-column choice (no footnote) |
-| NEEDS_COORDINATION | {{COUNT_NEEDS_COORDINATION}} | {{PCT_NEEDS_COORDINATION}} | Acceptable, but the matrix flags it as needing TEHIK architect coordination |
-| FORBIDDEN | {{COUNT_FORBIDDEN}} | {{PCT_FORBIDDEN}} | Project uses a Do-not-select choice — violation |
-| UNAPPROVED | {{COUNT_UNAPPROVED}} | {{PCT_UNAPPROVED}} | Project uses something not in the matrix at all — needs prior agreement |
+| ACCEPTABLE | {{COUNT_ACCEPTABLE}} | {{PCT_ACCEPTABLE}} | Project uses an Acceptable-column choice, or a Do-not-select choice in a way its footnote allows |
+| NEEDS_COORDINATION | {{COUNT_NEEDS_COORDINATION}} | {{PCT_NEEDS_COORDINATION}} | The matrix footnote requires coordination with the TEHIK architect |
+| FORBIDDEN | {{COUNT_FORBIDDEN}} | {{PCT_FORBIDDEN}} | Project uses a Do-not-select choice that no footnote allows — violation |
+| UNAPPROVED | {{COUNT_UNAPPROVED}} | {{PCT_UNAPPROVED}} | Project uses something not listed in any choice column or covered by a matrix comment — needs prior agreement |
 | NOT_USED | {{COUNT_NOT_USED}} | {{PCT_NOT_USED}} | No component of this category in the project |
 | INSUFFICIENT_INFO | {{COUNT_INSUFFICIENT_INFO}} | {{PCT_INSUFFICIENT_INFO}} | Cannot tell from source (deploy-time / contractual / hardware) |
 
@@ -120,10 +120,10 @@ first — they are direct IT Profile violations.
 
 ## Coordination required
 
-The components below are using *Acceptable* choices that the IT Profile
-flags as requiring coordination with the TEHIK architectural council. The
-choice itself is allowed, but the team must have explicit architect approval
-on file.
+The components below are using choices that the IT Profile flags as
+requiring coordination with the TEHIK architectural council. The
+team must have explicit architect approval on file. A choice from the *Do not
+select* column is not allowed without it.
 
 {{NEEDS_COORDINATION_LIST}}
 
@@ -242,7 +242,7 @@ FORBIDDEN or UNAPPROVED verdicts were found."
 Roll up every NEEDS_COORDINATION verdict in the same shape as
 `{{CRITICAL_ISSUES_LIST}}`, but include the matrix footnote text so the
 reader sees *why* coordination is required (e.g. "footnote [1] — must be
-coordinated with TEHIK architect"). If there are zero, write "No
+coordinated with TEHIK architect") and the matrix column the choice is in (or "row comment" when it is in none). If there are zero, write "No
 coordination items."
 
 ## {{UNKNOWN_ITEMS_LIST}}
@@ -325,9 +325,11 @@ expect the row to exist.
   (`YYYY-MM-DDTHH:MM:SSZ`).
 - **{{SUBAGENT_COUNT}}** — number of layer subagents the orchestrator
   actually dispatched (1 ≤ value ≤ {{LAYER_COUNT}}).
-- **{{IT_PROFILE_SOURCE_URL}} / {{IT_PROFILE_VERSION}} /
+- **{{IT_PROFILE_VERSION}}** — `version` in `manifest.json`.
+- **{{IT_PROFILE_SOURCE_URL}} /
   {{IT_PROFILE_SOURCE_SHA}} / {{IT_PROFILE_PROVENANCE}} /
-  {{IT_PROFILE_FALLBACK_REASON}}** — copy verbatim from the
-  `fetch_it_profile.py` JSON output. The fallback-reason line is
+  {{IT_PROFILE_FALLBACK_REASON}}** — from the `fetch_it_profile.py` JSON
+  output. The provenance is `source` plus `fetched_at` when it is not null.
+  Copy the other values verbatim. The fallback-reason line is
   conditional: emit the `**Fallback note:** ...` line only if
   `fallback_reason` is non-null in the fetch JSON.

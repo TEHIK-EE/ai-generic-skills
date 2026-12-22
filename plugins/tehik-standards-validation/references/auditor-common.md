@@ -12,6 +12,8 @@ This is a read-only audit of a project under `{{PROJECT_ROOT}}`. You may
 **not**:
 
 - Modify any project file (no `Edit`, no `Write`, no `>>`, no patches).
+  The only file you write is your findings file, see "Findings file
+  mechanic".
 - Run anything with side effects: no commits, no `git checkout` of new
   branches, no `npm install`, no test suites that mutate state, no
   outbound network calls beyond reading the bundled NFR / IT-profile
@@ -31,7 +33,8 @@ You **may**:
   deployment manifests (`Dockerfile`, `docker-compose.yml`, `helm/`,
   `k8s/`, `compose.yml`). All of these are valid evidence sources.
 
-If you find yourself reaching for any write-side tool, stop — the audit
+If you find yourself reaching for a write-side tool for anything other
+than the findings file, stop — the audit
 is broken if it changes the project under audit.
 
 ## Confidence ladder
@@ -61,9 +64,11 @@ For every non-trivial verdict you emit:
   say so explicitly ("sampled 3 of ~30 call sites in `src/api/`"). Do
   not paginate through all of them — the reader cares about presence
   and shape, not enumeration.
-- **Never paraphrase the canonical requirement / component text** in
-  your output's heading. Copy it verbatim from the document chunk so
-  the reader can grep the original document for the exact wording.
+- **Keep the item id verbatim in the heading**, so the reader can find the
+  item in the original document. Your agent definition says what follows
+  the id (the component name or a short summary).
+- **Verdict against the text in the document chunk**, not against your
+  own heading or summary of it.
 
 ## Honesty about INSUFFICIENT_INFO
 

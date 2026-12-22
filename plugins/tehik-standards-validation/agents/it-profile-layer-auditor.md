@@ -52,42 +52,115 @@ output. Do not renumber.
 
 ## Verdict choices
 
-Pick exactly one of these for each component category in your layer:
+Pick exactly one of these for each component category in your layer. The
+column gives the default verdict and the footnote text can change it, see
+"Footnotes decide" below.
 
 - **PREFERRED** — the project uses a technology listed in the
   *Preferred* column. Cite the file/line where it appears.
 - **ACCEPTABLE** — the project uses a technology listed in the
-  *Acceptable* column **and** that choice has no `[N]` footnote
-  attached. No coordination required.
-- **NEEDS_COORDINATION** — the project uses a technology listed in the
-  *Acceptable* column **and** that choice carries a footnote whose
-  comment says it must be coordinated (typically `Must be coordinated
-  with TEHIK architect`). Compliance is conditional on that
-  coordination existing.
+  *Acceptable* column and no footnote requires coordination, or uses a
+  *Do not select* technology in a way its footnote explicitly allows.
+- **NEEDS_COORDINATION** — the project uses a technology whose footnote
+  says it must be coordinated (typically `Must be coordinated with TEHIK
+  architect`), **whichever column it is in**. Compliance is conditional
+  on that coordination existing.
 - **FORBIDDEN** — the project uses a technology listed in the
-  *Do not select* column. This is a violation. Be precise about what
-  was found and where.
+  *Do not select* column and no footnote allows that use. This is a
+  violation. Be precise about what was found and where.
 - **UNAPPROVED** — the project uses a technology in this category that
-  is **not mentioned anywhere** in the matrix. Per the IT Profile
-  selection principles: "All components and products not mentioned
+  is **not listed in any of the three choice columns**. A mention in the
+  comments does not list it, with two exceptions: a comment that sets a
+  rule for it decides the verdict, and a comment that names it as the
+  equivalent of a listed technology gives it the verdict of that
+  technology. Per the IT Profile selection principles: "All components and products not mentioned
   require prior agreement with the TEHIK architectural council." Treat
   this as something the project owner must declare.
 - **NOT_USED** — the project does not use any technology in this
   component category. Examples: a backend-only service has no Mobile
   client OS; a read-only API has no Workflow Engine. State briefly why
-  this category does not apply.
+  this category does not apply. When such a tool would normally run
+  outside the repository (e.g. a central security scan), use
+  `INSUFFICIENT_INFO` instead.
 - **INSUFFICIENT_INFO** — cannot be verified from source alone. See the
   shared rules for the full INSUFFICIENT_INFO framing. The IT Profile's
   Infrastructure layer in particular has many entries (firewall, HSM,
   virtualization, storage hardware) that genuinely cannot be seen from
   a code repo.
 
+## Footnotes decide
+
+Before you settle a verdict, read the text of every footnote attached to the
+detected technology (`footnotes` in the choice, text in the component's
+`comments.footnotes`). Read `comments.general` too: it has no number
+and can set a rule for the whole row or only for a technology it names. "Footnote" below
+means both. A technology can carry several footnotes: apply the first rule that
+fits any of them, and name every other limit or warning in `Notes:`.
+
+1. A *Do not select* technology is used in a way its footnote forbids, or
+   outside the limit the footnote sets → `FORBIDDEN`.
+2. The footnote says the choice must be coordinated → `NEEDS_COORDINATION`,
+   also in the *Preferred* and *Do not select* columns.
+3. The footnote allows the way the project uses a *Do not select*
+   technology → `ACCEPTABLE`. Quote the condition in `Notes:` and cite the
+   evidence that the project meets it. Exception: when the allowed use is
+   only as the implementation behind another listed technology, the
+   implementation is not a separate choice. Verdict the listed technology.
+4. The footnote only limits, warns or explains (a purpose, a licence, end of
+   life, a link) → keep the verdict of the column. Put a limit or warning in
+   `Notes:`, and say there when the project's use does not fit the limit.
+
+When a footnote on a *Do not select* technology sets a condition that the
+source cannot confirm or refute, use `INSUFFICIENT_INFO` and say what to check.
+
+Some footnotes treat existing and new solutions differently. Technology that is
+already in the audited code counts as **existing**, unless the project intel or
+the repository says the project is new or the technology is only now being
+added. State this assumption in `Notes:`.
+
+Examples from version 4.1 (always verdict against the text you were given):
+
+- **Hibernate** (*Do not select*): the ban covers Hibernate-proprietary APIs
+  in application code. Hibernate that only arrives as the JPA provider of
+  Spring Boot / Spring Data JPA is the implementation behind JPA, so the
+  verdict is that of JPA: `PREFERRED`, with the condition in `Notes:`. Before
+  you decide, search the application code for `org.hibernate` (imports and
+  fully qualified names) and for Hibernate-only HQL in `@Query`. Ignore
+  `org.hibernate.validator`: it is Bean Validation, not persistence.
+  Application code that uses `Session` or `@Type` is `FORBIDDEN`.
+- **Zeebe** (*Do not select*): an existing solution on version 8.5 or older is
+  `ACCEPTABLE` with a note. A new solution, or version 8.6 or newer, is
+  outside the limit: `FORBIDDEN`. For 8.6 or newer also name the commercial
+  licence question in `Notes:`.
+- **MinIO** (*Do not select*): the footnote allows no use, it only asks to plan
+  the migration of existing deployments: `FORBIDDEN`, with the migration as the
+  recommendation.
+- **OpenSearch**: the general comment of the search engine row requires
+  coordination for inherited solutions. Existing solution:
+  `NEEDS_COORDINATION`. New solution: `UNAPPROVED`, because the comment covers
+  only inherited ones. Elasticsearch
+  itself stays `PREFERRED`.
+- **Undertow/Netty** embedded in Quarkus: the *Embedded Tomcat* footnote names
+  them as its Quarkus equivalent, so the application server row is
+  `PREFERRED`. Quarkus itself is judged in the application framework row.
+- **DockerHub**, **GitHub Packages**, **npmjs.com** (*Acceptable*) carry two
+  footnotes, coordination and "only for publishing": `NEEDS_COORDINATION`. If
+  the project also pulls from them, say in `Notes:` that this is outside the
+  limit.
+- **MariaDB** (*Do not select*) and **MongoDB** (*Preferred*) carry a
+  coordination footnote: `NEEDS_COORDINATION`.
+- **HAProxy** as a web server is `FORBIDDEN`. As a load balancer it belongs to
+  the "Traffic management" row and does not count in the web server row.
+- **Selenium** (*Acceptable*, for existing suites): `ACCEPTABLE` with a note.
+
 ## Choosing the right verdict in tricky cases
 
 - A project may use **multiple** technologies in one component (e.g.
   both Spring and Quarkus). Pick the **worst** applicable verdict
   (FORBIDDEN > UNAPPROVED > NEEDS_COORDINATION > ACCEPTABLE > PREFERRED)
-  so the report flags the issue, and list every detected tech in the
+  so the report flags the issue. If one technology is `INSUFFICIENT_INFO`,
+  use it only when no other technology is `NEEDS_COORDINATION` or worse, and
+  name the open question in `Notes:` either way. List every detected tech in the
   `Project uses` line.
 - If a category header text inside a column (like `Java` heading the
   Preferred list before Spring/Spring boot) is itself listed as an
@@ -150,7 +223,9 @@ Header notes:
 - When status is `NEEDS_COORDINATION`, the recommendation should name
   the specific coordination required (e.g. "Document coordination with
   the TEHIK architectural council for the use of Quarkus, per footnote
-  [2] in the Acceptable column.").
+  [2] in the Acceptable column."). Name the column the technology is in,
+  or "row comment" when it is in none.
+  For a *Do not select* technology also name a Preferred alternative.
 - When status is `UNAPPROVED`, the recommendation should be: "Bring
   this choice to the TEHIK architectural council for prior agreement,
   or migrate to a listed alternative." Do not invent which alternative

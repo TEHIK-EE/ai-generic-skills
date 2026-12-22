@@ -114,7 +114,16 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/validate-tehik-nfr/scripts/fetch_nfrs.py"
 ```
 
 Capture the JSON output — its `path`, `url`, `source`, `sha256`,
-`fetched_at`, and `fallback_reason` fields all flow into the final report.
+`fetched_at` and `fallback_reason` fields flow into the final report.
+Write the provenance as `source` plus `fetched_at` when it is not null, e.g.
+`cached, downloaded 2026-12-22T18:14:10Z`.
+`upstream_moved` decides whether to ask the user, see below.
+
+If `fallback_reason` is not null, tell the user right away, before step 3,
+which copy is used (`source`, `fetched_at`) and why. If `upstream_moved` is
+true, the download address in the plugin is outdated and a newer version of the
+document may exist: ask the user whether to continue with this copy, and
+recommend updating the plugin.
 
 Pass `--refresh` if the user explicitly asks for a fresh download. Pass
 `--offline` if they say they're disconnected.
