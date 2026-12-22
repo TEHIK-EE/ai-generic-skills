@@ -13,7 +13,8 @@ subagent at the start of its run:
   vocabulary, output format, IT-Profile-specific resolution rules.
 - The shared rules file
   (`${CLAUDE_PLUGIN_ROOT}/references/auditor-common.md`) — read-only
-  contract, confidence ladder, evidence discipline, findings-file mechanic.
+  contract, project boundary, confidence ladder, evidence discipline,
+  findings-file mechanic.
 
 If you change a rule that lives in one of those files, do not also restate it
 here. The whole point of this split is to have one source of truth per rule.
@@ -25,7 +26,8 @@ here. The whole point of this split is to have one source of truth per rule.
 3. Spawn a subagent (Agent tool,
    `subagent_type: tehik-standards-validation:it-profile-layer-auditor`)
    and pass the filled-in template as the prompt. The agent is pinned to
-   Sonnet and locked to read-only tools (Read, Grep, Glob, Bash) — do not
+   Sonnet and has only Read, Grep, Glob and Bash (Bash also writes its
+   findings file) — do not
    override the subagent type unless you have a specific reason.
 4. Wait for all subagents in the batch to return, then aggregate.
 
@@ -36,7 +38,8 @@ here. The whole point of this split is to have one source of truth per rule.
 - `{{LAYER_MD_PATH}}` — absolute path to the per-layer markdown chunk
 - `{{LAYER_JSON_PATH}}` — absolute path to the structured JSON for this layer
 - `{{PROJECT_ROOT}}` — absolute path to the project being audited
-- `{{PROJECT_INTEL}}` — pre-flight fact sheet from the orchestrator (10-30 lines)
+- `{{PROJECT_INTEL_PATH}}` — absolute path to the pre-flight fact sheet
+  (`<workdir>/intel.md`)
 - `{{FINDINGS_OUTPUT_PATH}}` — absolute path the subagent must write its findings to
 - `{{IT_PROFILE_SOURCE_URL}}` — upstream URL captured from fetch_it_profile.py
 - `{{IT_PROFILE_SOURCE_SHA}}` — sha256 of the upstream document at audit time
@@ -62,6 +65,10 @@ Profile against the software project rooted at `{{PROJECT_ROOT}}`.
    - Structured JSON: `{{LAYER_JSON_PATH}}` (parsed preferred /
      acceptable / forbidden cells, footnote markers, stable component
      `id`s).
+3. **Pre-flight project intel:** `{{PROJECT_INTEL_PATH}}` — a short fact sheet
+   from the orchestrator. Start from it and spend your tool calls on
+   layer-specific evidence. It can be wrong: confirm a fact in the code before
+   a verdict depends on it, and report corrections as the shared rules say.
 
 Use both views. The JSON is authoritative for which choices live in which
 column and which footnotes attach to which entries; the Markdown shows
@@ -69,14 +76,6 @@ context the JSON flattens. Footnote markers `[N]` in a choice's `footnotes`
 field point at numbered notes in the same component's `comments.footnotes`
 — the most common note is `Must be coordinated with TEHIK architect`, which
 triggers the `NEEDS_COORDINATION` verdict.
-
-### Pre-flight project intel
-
-The orchestrator already scanned the project and produced this fact sheet —
-use it as ground truth rather than rediscovering. Spend tool calls on
-layer-specific evidence gathering.
-
-{{PROJECT_INTEL}}
 
 ### Your task
 

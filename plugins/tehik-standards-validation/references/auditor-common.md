@@ -12,8 +12,8 @@ This is a read-only audit of a project under `{{PROJECT_ROOT}}`. You may
 **not**:
 
 - Modify any project file (no `Edit`, no `Write`, no `>>`, no patches).
-  The only file you write is your findings file, see "Findings file
-  mechanic".
+  The only file you write is your findings file. You have no `Write` tool, so
+  create it with `Bash` (a quoted heredoc), see "Findings file mechanic".
 - Run anything with side effects: no commits, no `git checkout` of new
   branches, no `npm install`, no test suites that mutate state, no
   outbound network calls beyond reading the bundled NFR / IT-profile
@@ -24,8 +24,11 @@ This is a read-only audit of a project under `{{PROJECT_ROOT}}`. You may
 You **may**:
 
 - Read source files (`Read`), search them (`Grep`, `Glob`), and run
-  read-only shell commands (`Bash`: `ls`, `cat`, `find`, `wc`,
-  `git status`, `git log --oneline`).
+  read-only shell commands (`Bash`: `ls`, `cat`, `wc`, `git status`,
+  `git log --oneline`). To list files use `Glob` or
+  `rg --files --hidden -g '!.git' <path>`. Without `--hidden` you miss
+  `.gitlab-ci.yml` and `.github/`, and files in `.gitignore` are not listed.
+  `find` can be blocked in a sandbox.
 - Inspect build manifests (`pom.xml`, `build.gradle(.kts)`,
   `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`,
   `composer.json`, `requirements.txt`, `Pipfile`), CI files
@@ -52,11 +55,73 @@ Every verdict you emit must carry exactly one confidence level:
 Pick honestly. A wrong HIGH is worse than a correct MEDIUM, because it
 suppresses the reader's instinct to double-check.
 
+## Project boundary
+
+Collect evidence only inside `{{PROJECT_ROOT}}` (submodules included) and from
+the files named in your dispatch prompt. Do not open sibling repositories,
+other clones, dependency caches or the home directory, even when you can read
+them: the reader cannot tell which version you saw. Ignore the audit's own files
+in the project (`.tehik-*-audit/`, `tehik-*-audit-*.md`), they are not evidence.
+
+When something is not in this project:
+
+- **Expected here:** the application's own code, configuration, build and unit or
+  integration tests, unless the document says otherwise. If it is missing, the
+  requirement is not met. A README that says it is elsewhere does not change
+  that.
+- **Placed elsewhere by the document** (e.g. "in a separate project"), or by a
+  build, pipeline, deployment or application configuration file that points to
+  another repository or a config server: use `INSUFFICIENT_INFO` and name the
+  place to check.
+- **Can come from a declared internal library:** the project's own configuration
+  comes first, and if it shows a violation, rate the violation. When nothing in
+  the project settles the question and it declares an organisation's own library
+  whose job this is (e.g. an internal telemetry library for the log format), use
+  `INSUFFICIENT_INFO` and name the library. For a public framework or starter
+  (e.g. Spring Boot) rate its documented default instead.
+- **Built elsewhere but packaged here** (e.g. a front end): rate the technology
+  only when a file here names it. An artifact name alone does not.
+
+## The fact sheet is a starting point
+
+The project intel in your dispatch prompt saves you a search, but it can be
+wrong. Before a verdict depends on a fact from it, open the file and confirm
+it. If the fact is wrong, use what the code shows, and start the summary you
+return with `Fact sheet correction:` and the `file:line` evidence. The same
+applies to a `README`: it shows what someone intended, the code and the
+configuration show what is true.
+
+## Is it in use?
+
+This section applies only when the verdict depends on **what the project uses**.
+Requirements about the content of the repository (unused code, secrets,
+comments, language) cover every file, used or not.
+
+Before a verdict depends on a file, check that the build, the pipeline, the
+deployment or the application uses it.
+
+- **Used:** something in the project refers to it, or a tool or framework loads
+  it by convention (`Dockerfile`, `.gitlab-ci.yml`, `application-<profile>.yml`,
+  migrations, component-scanned classes). Rate it. This does not hold when its
+  module is not part of the build, or when another mechanism does the job (e.g.
+  Jib builds the image instead of the `Dockerfile`). A configured fallback
+  (e.g. a second artifact repository) counts as used, because the build can
+  reach it.
+- **Local or test use only:** a compose file that no pipeline deploys shows what
+  developers run, not what production runs. Say so in `Notes:`.
+- **Nothing refers to it, but something outside could use it** (e.g. a deployment
+  file for another platform): it does not prove use. If the verdict depends on
+  it, use `INSUFFICIENT_INFO`, name the verdict it would get if it is used, and
+  say who can confirm. If it is unused, it should be deleted.
+- **Its module or target no longer exists:** leave it out of the verdict and name
+  it in `Notes:` as a leftover to delete.
+
 ## Evidence discipline
 
 For every non-trivial verdict you emit:
 
-- Cite **concrete `file:line` references**, not vague pointers like
+- Cite **concrete `file:line` references** with the path from the project root
+  (`dev-scripts/ci/test.yml:12`, not `test.yml:12`), not vague pointers like
   "mentioned in the config" or "seen in tests". The orchestrator's
   aggregation step assumes you wrote real paths.
 - If a project has many matches for a pattern (50 logging calls, 30
@@ -64,6 +129,9 @@ For every non-trivial verdict you emit:
   say so explicitly ("sampled 3 of ~30 call sites in `src/api/`"). Do
   not paginate through all of them — the reader cares about presence
   and shape, not enumeration.
+- **Never copy a secret value or personal data** (password, token, key,
+  password hash, national ID code) into the findings, the summary or a command
+  output. Give the `file:line` and the kind of value.
 - **Keep the item id verbatim in the heading**, so the reader can find the
   item in the original document. Your agent definition says what follows
   the id (the component name or a short summary).
@@ -97,17 +165,18 @@ You will be told the absolute path to write your findings to (the
 you complete the audit:
 
 1. Write the findings file at exactly that path. Do not write anywhere
-   else. The orchestrator's aggregator reads this exact path.
+   else. The orchestrator reads this exact path.
 2. Use the output format defined in your agent's system prompt
-   verbatim. The aggregator parses by heading levels — drift breaks the
-   pipeline.
+   verbatim. The orchestrator finds and counts the blocks by their headings, so
+   drift breaks the report.
 3. Return a one-paragraph summary to the orchestrator with:
    - The absolute path you wrote to.
    - The number of items audited.
    - The verdict counts in the agent's vocabulary.
+   - Fact sheet corrections, if any, first.
 
 Example summary (NFR auditor): "Wrote
-`/Users/.../findings/section-04.md`. 17 NFRs audited: 6 PASS, 3 FAIL, 4
+`/Users/.../findings/section-04.md`. 14 NFRs audited: 5 PASS, 2 FAIL, 3
 PARTIAL, 0 NOT_APPLICABLE, 4 INSUFFICIENT_INFO."
 
 The orchestrator uses this paragraph as a sanity check before reading

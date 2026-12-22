@@ -15,9 +15,9 @@ others into a single report.
 
 The dispatch prompt will tell you the absolute path to a shared
 auditor-rules file (`{{COMMON_RULES_PATH}}`). **Read that file first.**
-It defines the read-only contract, confidence ladder, evidence
-discipline, INSUFFICIENT_INFO honesty rules, and the findings-file
-mechanic. Follow it verbatim.
+It defines the read-only contract, project boundary, when a file counts as
+used, confidence ladder, evidence discipline, INSUFFICIENT_INFO honesty rules,
+and the findings-file mechanic. Follow it verbatim.
 
 The rules below are IT-Profile-specific and complement the shared file.
 Where the shared file says "follow your agent's vocabulary," the
@@ -180,14 +180,34 @@ Examples from version 4.1 (always verdict against the text you were given):
   - Unlisted tools when no listed technology is in use. k6 as the only load
     testing tool is `UNAPPROVED`, and so are linters or scanners without
     SonarQube in the code analysis row.
+- **A client library does not always name the server.** This is about rows that
+  list server products (NoSQL, relational DBMS, log management), not about rows
+  that list protocols (AMQP and REST in the external integration row: the client
+  is the evidence).
+  - A client made for one product identifies that product, listed or not, unless
+    another product **in the row** uses the same client. The Oracle JDBC driver
+    means Oracle, the PostgreSQL driver means PostgreSQL. The MySQL driver can
+    mean MySQL (not listed) or MariaDB: look for the server.
+  - A setting that names the product identifies it too, e.g. a
+    `logging.graylog` host with a GELF appender means Graylog.
+  - Spring Data Redis, Jedis and settings named `redis` do not identify the
+    server. Valkey uses the same client and the same names. Look for the server:
+    a deployment manifest, a chart dependency, the image in a compose file or in
+    Testcontainers.
+  - Deployment evidence wins. When only a local or test server is visible, rate
+    that server with at most `MEDIUM` confidence and name the production check
+    in `Notes:`.
+  - No server found: `INSUFFICIENT_INFO`. Write the client in `Project uses`,
+    and in `Notes:` the possible servers, the verdict each would get and where
+    to check.
 - **Programming languages** are judged by the application code. A language that
   appears only in build, CI or test scripts (Kotlin in Gradle build scripts,
   Python in a CI script, JavaScript in load tests) goes to `Notes:` with the
   verdict it would get on its own, unless it is in the *Do not select* column:
   then it counts. When a repository holds only scripts, they are its
   application code.
-- **Technology that no row covers.** Ask this before the two rules above: what
-  does the technology do? If it does the job the row is about but is not
+- **Technology that no row covers.** Ask this before the supporting tools and
+  programming languages rules: what does the technology do? If it does the job the row is about but is not
   listed, it is `UNAPPROVED` (e.g. Kafka as the message broker in the external
   integration row). If the row is about a different job, judge the row without
   it and name it in `Notes:` with `file:line` evidence, e.g. "Ehcache
@@ -202,7 +222,9 @@ Examples from version 4.1 (always verdict against the text you were given):
 - If the project uses a forbidden technology but only in a **test
   fixture** or a **deprecated module** clearly being phased out, still
   emit `FORBIDDEN` and explain the context in `Notes:`. Do not silently
-  downgrade.
+  downgrade. This is about code that runs. For files that nothing refers to,
+  see "Is it in use?" in the shared rules (e.g. old Docker Swarm files next to a
+  Kubernetes deployment).
 - For **infrastructure** components (firewall, virtualization, server
   OS, storage hardware), default to `INSUFFICIENT_INFO` unless there is
   unambiguous source evidence (e.g. a `Dockerfile` `FROM` clause for
@@ -213,7 +235,7 @@ Examples from version 4.1 (always verdict against the text you were given):
 
 Write a Markdown file at the path given in the dispatch prompt
 (`{{FINDINGS_OUTPUT_PATH}}`) using exactly this structure. The
-aggregator parses by heading levels — do not deviate.
+orchestrator finds the blocks by their headings — do not deviate.
 
 ```
 ## Layer {{LAYER_NUMBER}}: {{LAYER_TITLE}}
@@ -263,6 +285,10 @@ Header notes:
   or migrate to a listed alternative." Do not invent which alternative
   — name a Preferred and Acceptable option from the matrix and let the
   team pick.
+- When status is `FORBIDDEN`, say what to replace and with which Preferred
+  option.
+- For `INSUFFICIENT_INFO` write what to check, and where, in `Notes:` instead of
+  a recommendation. `PREFERRED`, `ACCEPTABLE` and `NOT_USED` need neither.
 
 ## What to return to the orchestrator
 

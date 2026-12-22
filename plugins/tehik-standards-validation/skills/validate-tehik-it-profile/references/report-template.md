@@ -1,16 +1,14 @@
 # Final report template
 
-This template has two clearly-marked zones, separated by HTML comment
-markers:
+This template has two clearly-marked zones, separated by two HTML comment
+lines, "begin rendered report" and "end rendered report". Each appears
+exactly once in this file:
 
-1. **Rendered report skeleton** — the Markdown between
-   `<!-- begin rendered report -->` and `<!-- end rendered report -->`.
+1. **Rendered report skeleton** — the Markdown between the two lines.
    This is the *only* part that should appear in the final audit file.
-   Replace every `{{PLACEHOLDER}}` and copy the rest verbatim. Strip the
-   `<!-- begin rendered report -->` and `<!-- end rendered report -->`
-   marker comments themselves before writing.
-2. **Orchestrator instructions** — everything after
-   `<!-- end rendered report -->`. These notes describe how to expand each
+   Replace every `{{PLACEHOLDER}}` and copy the rest verbatim. Leave out the
+   two comment lines themselves.
+2. **Orchestrator instructions** — everything after the "end" line. These notes describe how to expand each
    `{{PLACEHOLDER}}`. They are guidance for the orchestrator only and
    **must not** appear in the rendered report.
 
@@ -59,6 +57,15 @@ repository audit (see below).
 
 {{TOP_FAILURES_BLURB}}
 
+### Reviewer corrections
+
+The counts above are the verdicts of the layer auditors. The orchestrator then
+opened the cited lines of every FORBIDDEN, UNAPPROVED and NEEDS_COORDINATION
+verdict and of a sample of the others. The verdicts it does not agree with are
+listed here and explained in a reviewer note in the component block.
+
+{{REVIEWER_CORRECTIONS}}
+
 ## Out of scope: Servers — Hardware standard
 
 This skill **does not audit hardware standards**. Those requirements are
@@ -104,7 +111,7 @@ The blocks below cover every audited component category, one H3 heading per
 component, in matrix order. Each block carries the project's detected
 technology, the matrix's *Preferred* / *Acceptable* / *Do not select*
 choices, file:line evidence from the project, and — when the verdict is
-not PREFERRED — a recommendation. All evidence is inlined; this report
+FORBIDDEN, UNAPPROVED or NEEDS_COORDINATION — a recommendation. All evidence is inlined; this report
 contains no "see fragment file" links.
 
 {{LAYER_FINDINGS_BLOCKS}}
@@ -114,7 +121,9 @@ contains no "see fragment file" links.
 The items below are the FORBIDDEN and UNAPPROVED verdicts pulled out of
 every layer, ordered by component id. Each entry references the matching
 `### <N>.<n>` block above (which lives in the same document). Address these
-first — they are direct IT Profile violations.
+first. FORBIDDEN is a direct IT Profile violation. UNAPPROVED means that the
+matrix does not list the technology, so it needs prior agreement with the TEHIK
+architectural council.
 
 {{CRITICAL_ISSUES_LIST}}
 
@@ -201,8 +210,9 @@ before writing the final report file.
 ## {{LAYER_FINDINGS_BLOCKS}}
 
 Concatenate, in layer order (1, 2, 3, …), one block per audited layer
-copied verbatim from `findings/layer-NN.md`. Each layer block has the
-shape below:
+copied verbatim from `findings/layer-NN.md`, with two differences: leave out the
+`**Audited against:**` line (the report header has it) and keep the reviewer
+notes that you added. Each layer block has the shape below:
 
 ```
 ## Layer <N>: <Layer title>
@@ -227,6 +237,8 @@ substitute for the per-component list below>
 - **Recommendation:** <only when status is FORBIDDEN, UNAPPROVED, or NEEDS_COORDINATION>
 - **Notes:** <optional, only if a caveat is worth surfacing>
 
+> **Reviewer note (<N>.1):** <only when the review added one>
+
 ### <N>.2 — …
 (repeat for every component row in layer <N>, in matrix order, with no
 gaps)
@@ -235,6 +247,11 @@ gaps)
 Do not skip components, do not paraphrase them away, do not link out to
 fragment files. The completeness check in Step 7 of SKILL.md counts
 component headings — missing ones flag the run as incomplete.
+
+## Reviewer verdicts in the roll-up lists
+
+The four lists below also follow the reviewer notes: see "How to record a
+correction" in `${CLAUDE_PLUGIN_ROOT}/references/verdict-review.md`.
 
 ## {{CRITICAL_ISSUES_LIST}}
 
@@ -260,7 +277,7 @@ coordination items."
 
 ## {{OUTSIDE_MATRIX_LIST}}
 
-One bullet per technology collected in step 5, item 7 of SKILL.md: name, `file:line` evidence, what it is used for, and the row it is closest to.
+One bullet per technology collected in step 5, item 8 of SKILL.md: name, `file:line` evidence, what it is used for, and the row it is closest to.
 If there are none, write "None found."
 
 ## {{UNKNOWN_ITEMS_LIST}}
@@ -274,8 +291,8 @@ Roll up every INSUFFICIENT_INFO verdict in the same shape. The
 ## {{RECOMMENDATIONS_LIST}}
 
 Group by layer, in component-id order. Pull one recommendation per
-non-PREFERRED component (the recommendation already lives in the
-per-component block; this section is a layer-grouped index of them). After
+FORBIDDEN, UNAPPROVED and NEEDS_COORDINATION component (the recommendation
+already lives in the per-component block or its reviewer note; this section is a layer-grouped index of them). After
 the layers, add one entry per technology in `{{OUTSIDE_MATRIX_LIST}}`.
 
 **Do not assert specific verdict counts in narrative prose** (e.g. "the
@@ -294,6 +311,11 @@ highlights the architectural shape of the findings (e.g. "The audit
 surfaced violations clustering around a single legacy Oracle spine"
 rather than "There are 6 FORBIDDEN verdicts"). Same no-counts rule
 applies — talk about themes, not numbers.
+
+## {{REVIEWER_CORRECTIONS}}
+
+One row per changed verdict: `| ID | Auditor verdict | Reviewer verdict | Why |`.
+If there are none, write "The review changed no verdict."
 
 ## {{SKILL_VERSION}}
 
@@ -334,7 +356,7 @@ expect the row to exist.
 
 - **{{PROJECT_NAME}}** — taken from the project's package manifest
   (`name` in `package.json`, `artifactId` in `pom.xml`, `name` in
-  `Cargo.toml`, etc.); if no manifest exists, fall back to the basename
+  `Cargo.toml`, `rootProject.name` in `settings.gradle(.kts)`, etc.); if no manifest exists, fall back to the basename
   of `{{PROJECT_ROOT}}`.
 - **{{PROJECT_ROOT}}** — absolute path of the audited project, taken
   from the orchestrator's working state.

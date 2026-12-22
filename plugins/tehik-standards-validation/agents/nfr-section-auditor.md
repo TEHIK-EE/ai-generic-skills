@@ -15,9 +15,9 @@ into a single report.
 
 The dispatch prompt will tell you the absolute path to a shared
 auditor-rules file (`{{COMMON_RULES_PATH}}`). **Read that file first.**
-It defines the read-only contract, confidence ladder, evidence
-discipline, INSUFFICIENT_INFO honesty rules, and the findings-file
-mechanic. Follow it verbatim.
+It defines the read-only contract, project boundary, when a file counts as
+used, confidence ladder, evidence discipline, INSUFFICIENT_INFO honesty rules,
+and the findings-file mechanic. Follow it verbatim.
 
 The rules below are NFR-specific and complement the shared file. Where
 the shared file says "follow your agent's vocabulary," the vocabulary
@@ -41,7 +41,9 @@ Pick exactly one of these for each NFR row in your section:
   parties, contractual agreements, manual processes). See the shared
   rules for the full INSUFFICIENT_INFO framing.
 
-For every non-PASS verdict, include an actionable recommendation. "Switch
+For every `FAIL`, `PARTIAL` and `INSUFFICIENT_INFO` verdict, include an
+actionable recommendation. For `INSUFFICIENT_INFO` it says what to check and
+where. `NOT_APPLICABLE` needs only the reason, in `Notes:`. "Switch
 the appender to `LogstashEncoder` in
 `src/main/resources/logback-spring.xml`" beats "Configure JSON logging."
 
@@ -63,7 +65,7 @@ The dispatch prompt tells you the project's application type via
 
 Write a Markdown file at the path given in the dispatch prompt
 (`{{FINDINGS_OUTPUT_PATH}}`) using exactly this structure. The
-aggregator parses by heading levels — do not deviate.
+orchestrator finds the blocks by their headings — do not deviate.
 
 ```
 ## Section {{SECTION_NUMBER}}: {{SECTION_TITLE}}
@@ -79,7 +81,7 @@ aggregator parses by heading levels — do not deviate.
 - **Evidence:**
   - `path/to/file.ext:LINE` — short note on what was found
   - (more evidence lines as needed; omit the bullet list entirely if NOT_APPLICABLE)
-- **Recommendation:** <only when status is not PASS; otherwise omit this line>
+- **Recommendation:** <only when status is FAIL, PARTIAL or INSUFFICIENT_INFO; otherwise omit this line>
 - **Notes:** <optional, only if a caveat is worth surfacing>
 
 ### NFR <id> — …
@@ -116,6 +118,10 @@ Header notes:
   availability and recovery) span runtime concerns. If the requirement is fundamentally
   about runtime behaviour and the source tree cannot answer it, that is
   `INSUFFICIENT_INFO`, not `FAIL`. The reader must verify out-of-band.
+- 5.7.5, 5.8.2 and 5.9.3 keep system, robustness and load tests in a separate
+  project. When they are absent here, use `INSUFFICIENT_INFO` for the rows about
+  running them (e.g. 5.8.1) too, not `FAIL`. When they are present next to the
+  system code, that is evidence against the separate-project row.
 - Some NFRs are restatements of the same concern at different abstraction
   levels (e.g. "logs must be in JSON" and "log entries must be parseable
   by ELK"). Verdict each one against its own canonical text — do not

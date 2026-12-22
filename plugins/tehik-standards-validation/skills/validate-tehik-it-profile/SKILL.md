@@ -160,8 +160,16 @@ Capture, where present:
 - **Repository hint about app type** (presence of UI source, public-facing
   web routes, API-only signals, mobile-app source).
 
-Format the fact sheet as ~10-30 lines of bullet points. Save it to the
-audit's working directory so each subagent prompt can embed it verbatim.
+Format the fact sheet as ~10-30 lines of bullet points. Save it as
+`intel.md` in the audit's working directory. Every subagent reads that file.
+
+Every subagent starts from this sheet, so one wrong line misleads all of them:
+
+- Take each fact from the code or the configuration and add its `file:line`.
+  Open the file, a listing from git history or a README is not enough.
+- When only the README says it, write "README says" in front of it.
+- State facts, not verdicts, and leave out what you did not check.
+- Do not write secret values or personal data.
 
 There is **no app-type confirmation step** in this skill. Unlike the NFR
 skill, the IT Profile matrix has no box-product (COTS) applicability
@@ -171,8 +179,11 @@ pick an app type; it would not change the audit.
 
 ## Step 2: Fetch the IT Profile document
 
-Run the bundled fetch script. It tries live → cached → bundled snapshot in
-that order, computes a sha256, and emits provenance metadata.
+Run the bundled fetch script. It uses the cached copy when that is
+less than 24 hours old and not older in version than the bundled snapshot.
+Otherwise it downloads the live document, and falls back to the older cached
+copy and then to the bundled snapshot. It also computes a sha256 and emits
+provenance metadata.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/validate-tehik-it-profile/scripts/fetch_it_profile.py"
@@ -228,15 +239,16 @@ For each parsed layer (typically layers 1 through 6):
 
 1. Read `references/subagent-brief.md`.
 2. Replace every `{{...}}` placeholder using the per-layer data from
-   `manifest.json` and the project intel. Resolve `{{COMMON_RULES_PATH}}`
+   `manifest.json`. `{{PROJECT_INTEL_PATH}}` is the absolute path of
+   `<workdir>/intel.md`. Resolve `{{COMMON_RULES_PATH}}`
    to the absolute path of
    `${CLAUDE_PLUGIN_ROOT}/references/auditor-common.md` so the subagent
    receives a concrete path it can `Read`.
 3. Spawn one Agent in the same message per layer, all in parallel.
    Use
    `subagent_type: tehik-standards-validation:it-profile-layer-auditor`
-   — the agent is pinned to Sonnet and locked to read-only tools (Read,
-   Grep, Glob, Bash), so do not override the subagent type unless the
+   — the agent is pinned to Sonnet and has only Read, Grep, Glob and Bash
+   (Bash also writes its findings file), so do not override the subagent type unless the
    user explicitly asks for a different model or wider tool access.
    Each subagent must write its findings to
    `<workdir>/findings/layer-NN.md` so a partial run can be resumed
@@ -257,23 +269,29 @@ all of that layer's components, so the gap is visible.
 ## Step 5: Aggregate findings
 
 1. Read every `findings/layer-NN.md` produced by the subagents.
-2. Tally verdict counts (PREFERRED / ACCEPTABLE / NEEDS_COORDINATION /
+2. **Review the verdicts** as
+   `${CLAUDE_PLUGIN_ROOT}/references/verdict-review.md` says: open the cited
+   lines for every FORBIDDEN, UNAPPROVED and NEEDS_COORDINATION verdict and for
+   a sample of the rest, and add reviewer notes. Do this before any roll-up. The roll-ups in steps 5-9
+   include the reviewer verdicts and recommendations, as that file describes.
+3. Tally verdict counts (PREFERRED / ACCEPTABLE / NEEDS_COORDINATION /
    FORBIDDEN / UNAPPROVED / NOT_USED / INSUFFICIENT_INFO) across all
    audited layers.
-3. Build the out-of-scope blocks from `manifest.json` → `out_of_scope`:
+4. Build the out-of-scope blocks from `manifest.json` → `out_of_scope`:
    - **Servers hardware standard** — list each item verbatim.
    - **Selection principles** — list each verbatim.
    - **General governance** — list each verbatim, with nested items.
    - **AI Profile** — list each row as `<category>: <English text>`, plus
      the AI integration note from the pre-flight intel when there is one.
-4. Roll up critical issues: every FORBIDDEN and UNAPPROVED verdict, in
-   component-id order. These are the IT Profile violations.
-5. Roll up coordination items: every NEEDS_COORDINATION verdict, with the
+5. Roll up critical issues: every FORBIDDEN and UNAPPROVED verdict, in
+   component-id order. FORBIDDEN is a direct violation, UNAPPROVED needs prior
+   agreement with the TEHIK architectural council.
+6. Roll up coordination items: every NEEDS_COORDINATION verdict, with the
    footnote text from the matrix. Compliance here is conditional, not
    missing.
-6. Roll up unknowns: every INSUFFICIENT_INFO verdict, in component-id
+7. Roll up unknowns: every INSUFFICIENT_INFO verdict, in component-id
    order.
-7. List the technologies that no row covers. Each subagent sees only its own
+8. List the technologies that no row covers. Each subagent sees only its own
    layer, so only you can notice them. Go through the pre-flight intel and the
    `Notes:` lines, and collect every cache, data store, message broker, engine,
    server or platform the project uses whose job no component row of the
@@ -282,9 +300,9 @@ all of that layer's components, so the gap is visible.
    not mean that the matrix has no row. Ordinary libraries, and supporting
    tools already named in the notes of their own row, do not belong in this
    list. These items get no verdict and do not change the counts.
-8. Build a recommendations list: pull recommendations from FORBIDDEN /
+9. Build a recommendations list: pull recommendations from FORBIDDEN /
    UNAPPROVED / NEEDS_COORDINATION findings, deduplicate near-identical
-   ones, group by layer. Add one for each technology from item 7:
+   ones, group by layer. Add one for each technology from item 8:
    bring it to the TEHIK architectural council for prior agreement.
 
 ## Step 6: Write the report — must be SELF-CONTAINED
@@ -322,7 +340,8 @@ single source of truth for the audit. That means:
   report must contain its full structured block — the H3 heading, the
   status line, the project-uses line, the matrix-says block, the
   confidence line, the evidence bullets with concrete `file:line`
-  references, and the recommendation when not PREFERRED. Copy the block
+  references, the recommendation when the status is FORBIDDEN, UNAPPROVED
+  or NEEDS_COORDINATION, and the reviewer note if there is one. Copy the block
   from the subagent's `findings/layer-NN.md` verbatim; do not paraphrase
   it into a one-paragraph layer summary.
 - Layer-level narrative summaries (the "this layer had X PREFERREDs, the
@@ -459,6 +478,10 @@ than mixing old and new findings.
   fingerprint in the report will reveal if a stale snapshot was used.
 - `references/subagent-brief.md` — per-layer subagent prompt template.
 - `references/report-template.md` — final report skeleton.
+- `${CLAUDE_PLUGIN_ROOT}/references/auditor-common.md` — rules for all auditors,
+  shared with the sibling skill.
+- `${CLAUDE_PLUGIN_ROOT}/references/verdict-review.md` — how the orchestrator
+  reviews the verdicts, shared with the sibling skill.
 
 ## Sibling skill
 

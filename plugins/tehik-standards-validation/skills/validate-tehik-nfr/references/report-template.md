@@ -2,6 +2,18 @@
 
 The orchestrator concatenates this template with subagent findings to produce
 the user-facing audit report. Replace `{{...}}` placeholders during assembly.
+This introduction, up to the first horizontal rule, and the notes to the
+orchestrator under "Section findings" do not go into the report.
+
+- `{{PROJECT_NAME}}` — from the package manifest (`name` in `package.json`,
+  `artifactId` in `pom.xml`, `rootProject.name` in `settings.gradle(.kts)`),
+  otherwise the name of the project directory.
+- `{{APP_TYPE_SOURCE}}` — "confirmed by the user" or "given in the request".
+- The roll-up lists also follow the reviewer notes, see
+  `${CLAUDE_PLUGIN_ROOT}/references/verdict-review.md`.
+- `{{REVIEWER_CORRECTIONS}}` — one row per changed verdict:
+  `| ID | Auditor verdict | Reviewer verdict | Why |`. If there are none, write
+  "The review changed no verdict."
 
 ---
 
@@ -31,6 +43,15 @@ introduction and holds no requirements (see below).
 
 {{TOP_FAILURES_BLURB}}
 
+### Reviewer corrections
+
+The counts above are the verdicts of the section auditors. The orchestrator then
+opened the cited lines of every FAIL verdict and of a sample of the others. The
+verdicts it does not agree with are listed here and explained in a reviewer note
+in the requirement block.
+
+{{REVIEWER_CORRECTIONS}}
+
 ## Section 1: Document introduction (not audited)
 
 Section 1 of the MFN describes the document itself (purpose, scope, terms,
@@ -45,7 +66,9 @@ translation is informative.
 
 `{{SECTION_FINDINGS_BLOCKS}}` is the single biggest part of the report — it
 must contain **one block per audited NFR**, copied directly from each
-subagent's `findings/section-NN.md`. No fragment-file references, no
+subagent's `findings/section-NN.md`, without the `**Audited against:**` and
+`**Application type:**` lines (the report header has them) and with the reviewer
+notes that you added. No fragment-file references, no
 "detailed evidence: see file X" links. The reader opens this report and
 sees everything.
 
@@ -66,8 +89,10 @@ substitute for the per-NFR list below>
 - **Evidence:**
   - `path/to/file.ext:LINE` — short note on what was found
   - (more bullets as needed; omit the bullet list entirely if NOT_APPLICABLE)
-- **Recommendation:** <only when status is not PASS>
+- **Recommendation:** <only when status is FAIL, PARTIAL or INSUFFICIENT_INFO>
 - **Notes:** <optional, only if a caveat is worth surfacing>
+
+> **Reviewer note (<id>):** <only when the review added one>
 
 ### NFR <id> — …
 

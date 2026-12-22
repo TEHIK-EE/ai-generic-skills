@@ -12,7 +12,8 @@ subagent at the start of its run:
   vocabulary, output format, NFR-specific gotchas.
 - The shared rules file
   (`${CLAUDE_PLUGIN_ROOT}/references/auditor-common.md`) — read-only
-  contract, confidence ladder, evidence discipline, findings-file mechanic.
+  contract, project boundary, confidence ladder, evidence discipline,
+  findings-file mechanic.
 
 If you change a rule that lives in one of those files, do not also restate it
 here. The whole point of this split is to have one source of truth per rule.
@@ -24,7 +25,8 @@ here. The whole point of this split is to have one source of truth per rule.
 3. Spawn a subagent (Agent tool,
    `subagent_type: tehik-standards-validation:nfr-section-auditor`) and
    pass the filled-in template as the prompt. The agent is pinned to
-   Sonnet and locked to read-only tools (Read, Grep, Glob, Bash) — do
+   Sonnet and has only Read, Grep, Glob and Bash (Bash also writes its
+   findings file) — do
    not override the subagent type unless you have a specific reason.
 4. Wait for all subagents in the batch to return, then aggregate.
 
@@ -36,7 +38,8 @@ here. The whole point of this split is to have one source of truth per rule.
 - `{{PROJECT_ROOT}}` — absolute path to the project being audited
 - `{{APP_TYPE}}` — one of `custom`, `cots`, `unknown`
 - `{{APP_TYPE_HUMAN}}` — readable form for the report (e.g. `custom development`, `box (COTS) product`)
-- `{{PROJECT_INTEL}}` — pre-flight fact sheet from the orchestrator (10-30 lines)
+- `{{PROJECT_INTEL_PATH}}` — absolute path to the pre-flight fact sheet
+  (`<workdir>/intel.md`)
 - `{{FINDINGS_OUTPUT_PATH}}` — absolute path the subagent must write its findings to
 - `{{NFR_SOURCE_URL}}` — upstream URL captured from fetch_nfrs.py
 - `{{NFR_SOURCE_SHA}}` — sha256 of the upstream document at audit time
@@ -61,18 +64,14 @@ non-functional requirements against the software project rooted at
    chunk with the upstream preamble. Every NFR row is shaped
    `| **<id>** | <Nõude sisu> | <Seletused> | <Requirement content> | <Explanations> | <Applies to box products> |`.
    The Estonian columns are authoritative, the English ones informative.
+3. **Pre-flight project intel:** `{{PROJECT_INTEL_PATH}}` — a short fact sheet
+   from the orchestrator. Start from it and spend your tool calls on
+   section-specific evidence. It can be wrong: confirm a fact in the code before
+   a verdict depends on it, and report corrections as the shared rules say.
 
 Every NFR applies to custom development. A `V` in the last column means the
 NFR also applies to a box (COTS) product. The project's application type is
 **{{APP_TYPE_HUMAN}}** (`{{APP_TYPE}}`).
-
-### Pre-flight project intel
-
-The orchestrator already scanned the project and produced this fact sheet —
-use it as ground truth rather than rediscovering. Spend tool calls on
-section-specific evidence gathering.
-
-{{PROJECT_INTEL}}
 
 ### Your task
 
