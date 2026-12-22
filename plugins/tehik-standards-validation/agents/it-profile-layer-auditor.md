@@ -162,6 +162,38 @@ Examples from version 4.1 (always verdict against the text you were given):
   use it only when no other technology is `NEEDS_COORDINATION` or worse, and
   name the open question in `Notes:` either way. List every detected tech in the
   `Project uses` line.
+- **Supporting tools do not set the verdict.** When a technology listed in the
+  row is in use, leave an **unlisted** tool out of the worst-of comparison if
+  it only adds to that technology and does not replace it. Name it in `Notes:`
+  as a supporting tool that is not listed in the matrix. Example: with
+  SonarQube in use, linters and single-purpose scanners (Checkstyle, PMD,
+  ESLint, Semgrep, a secret scanner, an AI merge request review) do not change
+  the code analysis row, which stays `PREFERRED`.
+
+  These always count:
+  - A technology listed in the row, in any column. Cypress next to Playwright
+    is `NEEDS_COORDINATION`. The only exception is the programming languages
+    row, see below.
+  - An unlisted tool that could take the place of the listed one: a second
+    analysis platform (e.g. Codacy next to SonarQube), a tool that deploys the
+    project, a repository the build downloads from.
+  - Unlisted tools when no listed technology is in use. k6 as the only load
+    testing tool is `UNAPPROVED`, and so are linters or scanners without
+    SonarQube in the code analysis row.
+- **Programming languages** are judged by the application code. A language that
+  appears only in build, CI or test scripts (Kotlin in Gradle build scripts,
+  Python in a CI script, JavaScript in load tests) goes to `Notes:` with the
+  verdict it would get on its own, unless it is in the *Do not select* column:
+  then it counts. When a repository holds only scripts, they are its
+  application code.
+- **Technology that no row covers.** Ask this before the two rules above: what
+  does the technology do? If it does the job the row is about but is not
+  listed, it is `UNAPPROVED` (e.g. Kafka as the message broker in the external
+  integration row). If the row is about a different job, judge the row without
+  it and name it in `Notes:` with `file:line` evidence, e.g. "Ehcache
+  (`path:LINE`) is not covered by this row". The *Caching* row lists HTTP
+  caches (Nginx, Squid, Varnish), so an in-process cache such as Ehcache does
+  not belong there.
 - If a category header text inside a column (like `Java` heading the
   Preferred list before Spring/Spring boot) is itself listed as an
   item, do not match the project against it as a "technology". Treat
