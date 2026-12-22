@@ -9,9 +9,12 @@ Audit a software project against the TEHIK non-functional requirements
 document and produce a Markdown report with per-requirement verdicts.
 
 The upstream standards document lives at:
-**https://raw.githubusercontent.com/TEHIK-EE/mitte-funktsionaalsed-nouded/refs/heads/main/mittefunktsionaalsed-nouded.en.md**
+**https://raw.githubusercontent.com/TEHIK-EE/mitte-funktsionaalsed-nouded/refs/heads/main/mittefunktsionaalsed-nouded.md**
 
-It is one large Markdown table of ~140 requirements grouped into 12 sections.
+It is the published copy of the MFN (version 2.4.1 at the time of writing).
+The document is bilingual: the Estonian text is authoritative and the English
+translation is informative (MFN 1.6). It has an introduction (section 1) and
+one large Markdown table of ~185 requirements grouped into sections 2-12.
 Trying to evaluate the whole thing in one context window is a context-rot
 disaster, so this skill fans the work out: one subagent per section, run in
 parallel, each handed only its own slice of the document plus a pre-flight
@@ -36,25 +39,28 @@ fact sheet about the project.
   to produce a report; the report would be all `INSUFFICIENT_INFO` rows and
   would mislead.
 
-## Section 1 is intentionally out of scope
+## Section 1 is the introduction, not requirements
 
-Section 1 ("Compliance with general standards") references many external
-documents — X-Road, OWASP ASVS, WCAG 2.2, IT Profile of the Ministry of
-Social Affairs, e-Government CFR, RIA cryptographic guidance, EMTAK
-classification, ADS address service, Veera design system, RFC 5322, etc.
-Verifying those compliances requires dedicated tooling, third-party security
-testing, manual review, or paid services that a static repository audit
-cannot perform.
+Section 1 ("Sissejuhatus / Introduction", items 1.1-1.6) describes the
+document itself: purpose, scope, terms, related documents, who is responsible
+for MFN compliance and which language prevails. It contains no requirements
+that a repository could meet or violate.
 
-The skill therefore **must not** attempt to verify section 1. Instead:
+The skill therefore **must not** audit section 1. Instead:
 
 - Skip section 1 in the dispatch step (no subagent is spawned for it).
-- Surface every section 1 NFR in the final report under an explicit
-  "out of scope — verify out-of-band" block, with the linked external
-  standards listed.
+- Surface the section 1 items in the final report under an explicit
+  "Document introduction (not audited)" block, so the reader sees the
+  rules that frame the audit (e.g. 1.4: deviations are agreed with the
+  TEHIK architect, 1.6: the Estonian text prevails).
 
-This is non-negotiable — silently dropping section 1 would mislead the
-reader into thinking those requirements were checked.
+Requirements that point to external standards now live inside the audited
+sections (for example 3.18 e-Government CFR, 3.19 IT Profile, 3.20 national
+interoperability framework, WCAG in section 4, OWASP ASVS in section 9). The
+section subagent rates them like any other row. When verification needs
+dedicated tooling, third-party testing or manual review, the verdict is
+`INSUFFICIENT_INFO` with a note on how to verify out-of-band. For 3.19 the
+note points to the sibling skill `validate-tehik-it-profile`.
 
 ## Pipeline overview
 
@@ -62,7 +68,7 @@ reader into thinking those requirements were checked.
 [1] Pre-flight project intel  →  short fact sheet
 [2] Fetch NFR document         →  cached file + provenance JSON
 [3] Split into 12 sections     →  per-section .md + .json + manifest.json
-[4] Determine application type →  self-service / websites / cots / unknown
+[4] Determine application type →  custom / cots / unknown
 [5] Dispatch subagents         →  one per audited section (sections 2-12),
                                   in parallel, each gets only its slice
 [6] Aggregate findings         →  read each section's findings file
@@ -123,23 +129,34 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/validate-tehik-nfr/scripts/split_sections.
 ```
 
 This produces `section-NN-<slug>.md` and `section-NN-<slug>.json` for each
-of the 12 sections, plus `manifest.json`. Inspect `manifest.json` to confirm
-12 sections were parsed; if a different number comes back the upstream
-document changed structure — surface a warning to the user and proceed with
-whatever sections were found.
+section, plus `manifest.json`. Inspect `manifest.json` to confirm 12 sections
+were parsed (section 1 with `"kind": "introduction"` and sections 2-12 with
+`"kind": "requirements"`) and note `version` and `total_nfrs`. If a different
+number comes back, the upstream document changed structure: surface a warning
+to the user and proceed with whatever sections were found. If the script
+exits with `ERROR: ... not in the MFN 2.4+ bilingual format`, the fetched
+file is an older or restructured document: stop and tell the user.
+
+Section 5 (testing) nests its requirements one level deeper. Rows 5.3-5.23
+are group headings (listed under `groups` in the section JSON) and the
+requirements are 5.3.1, 5.3.2, and so on. Group headings are context for the
+subagent, not requirements, and get no verdict.
 
 ## Step 4: Determine application type
 
-The NFR table tags each requirement with applicability across three
-application types (`Self-service`, `Websites`, `COTS product`). Filtering by
-the right type lets subagents skip obviously irrelevant rows.
+Every MFN requirement applies to custom development. The last column of the
+requirements table ("Kehtib karbitootele / Applies to box products") marks
+with `V` the requirements that also apply to a box (COTS) product. Filtering
+by the right type lets subagents skip rows that do not apply.
 
 1. Inspect the project intel from step 1 and propose one of:
-   - `self_service` — backend service, business application, API serving
-     authenticated users.
-   - `websites` — public-facing web/marketing site, public portal.
-   - `cots` — commercial off-the-shelf product being integrated.
-   - `unknown` — cannot tell from source; audits *all* applicable rows.
+   - `custom` — software developed for the client (backend service,
+     business application, API, front-end, public web site). Every
+     requirement applies.
+   - `cots` — a commercial off-the-shelf product being implemented or
+     integrated. Only rows with `V` in the box-product column apply.
+   - `unknown` — cannot tell from source. Audit every requirement, as for
+     `custom`.
 2. Confirm with the user before dispatching subagents (use
    AskUserQuestion). Lead with your best guess as the recommended option;
    they can override or pick `unknown` to be exhaustive.
@@ -183,9 +200,9 @@ all of that section's NFRs, so the gap is visible.
 1. Read every `findings/section-NN.md` produced by the subagents.
 2. Tally verdict counts (PASS / FAIL / PARTIAL / NOT_APPLICABLE /
    INSUFFICIENT_INFO) across all audited sections.
-3. Build the section-1-out-of-scope block from the section 1 JSON: list
-   each section 1 NFR with its requirement text and the URL(s) extracted
-   from its explanation column (so the user has a checklist).
+3. Build the "Document introduction (not audited)" block from the section 1
+   JSON: list each item (1.1-1.6) with its title and English text. State
+   that the Estonian text is authoritative.
 4. Roll up critical issues: every FAIL verdict, in section order.
 5. Roll up unknowns: every INSUFFICIENT_INFO verdict, in section order.
 6. Build a recommendations list: pull recommendations from FAIL/PARTIAL
@@ -197,6 +214,8 @@ This is the part that goes wrong if you take shortcuts. Read it carefully.
 
 Use `references/report-template.md` as the skeleton. Fill placeholders;
 write the resulting Markdown to `<project-root>/tehik-nfr-audit-YYYY-MM-DD.md`.
+`{{NFR_VERSION}}` comes from `manifest.json` → `version`, and the provenance
+fields come from the step 2 JSON.
 
 If a report file with that exact name already exists, append a `-N` suffix
 rather than overwriting (the user may want to compare runs).
@@ -234,25 +253,25 @@ Concrete shape per audited NFR (matches what the subagent wrote):
 - **Recommendation:** Switch the appender to `LogstashEncoder` to emit JSON
 ```
 
-Section 1 stays its own dedicated "out of scope" block with each
-requirement's external URL(s) — the same level of inlining (no fragment
-file references).
+Section 1 stays its own dedicated "Document introduction (not audited)"
+block with each item inlined (no fragment file references).
 
 ### Step 8: Verify the report is complete, then clean up
 
 Before declaring success or deleting any working artifacts:
 
 1. **Count NFR blocks in the report.** Count headings shaped like
-   `### NFR <section>.<n>` (or `#### NFR <section>.<n>` — whichever you
-   used consistently). The total must equal the count of NFRs you set out
-   to audit (sections 2-12 plus the 19 in section 1 listed under
-   out-of-scope). If the count is short, the report is incomplete.
+   `### NFR <id>` (or `#### NFR <id>` — whichever you used consistently),
+   where `<id>` is the requirement number, e.g. `4.6` or `5.3.1`. The total
+   must equal `total_nfrs` from `manifest.json` (sections 2-12, group
+   headings and section 1 items excluded) minus any sections skipped at
+   the user's request. If the count is short, the report is incomplete.
 2. **If the count matches** and the file size is reasonable (rule of
    thumb: ≥ 30 KB for a full audit; the SKAIS reference report is ~120
    KB), the run succeeded. Print the absolute path to the new report to
-   the user, plus a one-line summary like "164 NFRs total, audited 145
-   (skipped 19 in section 1): PASS=82 FAIL=12 PARTIAL=21 NOT_APPLICABLE=18
-   INSUFFICIENT_INFO=12".
+   the user, plus a one-line summary like "MFN 2.4.1, 184 NFRs audited
+   in sections 2-12: PASS=96 FAIL=14 PARTIAL=25 NOT_APPLICABLE=21
+   INSUFFICIENT_INFO=28".
 3. **Then delete the working directory** (`<project-root>/.tehik-nfr-audit/`
    in its entirety, not just the `<run-id>/` subdir if no other run-ids
    exist) so the project tree stays clean. The fingerprint and provenance
@@ -313,13 +332,14 @@ working directory first rather than mixing old and new findings.
 
 ## Failure modes to watch for
 
-- **Upstream document changed structure** — `split_sections.py` returns
-  fewer than 12 sections or `manifest.json` looks malformed. Stop, tell the
+- **Upstream document changed structure** — `split_sections.py` exits with
+  an unsupported-format error, returns fewer than 12 sections, or
+  `manifest.json` looks malformed. Stop, tell the
   user, and ask whether to proceed with whatever was parsed.
 - **Subagent timeout / error** — record the section as
   `INSUFFICIENT_INFO` with the error reason, do not retry silently.
-- **No NFRs apply to the project** (e.g. user picked `cots` and all section
-  rows lack a `V` for that column) — the report will be mostly
+- **No NFRs apply to the project** (e.g. user picked `cots` and the section's
+  rows lack a `V` in the box-product column) — the report will be mostly
   `NOT_APPLICABLE`. That's a valid outcome; just make it obvious in the
   executive summary.
 - **The user runs the skill in a non-project directory** — refuse and ask
@@ -329,7 +349,7 @@ working directory first rather than mixing old and new findings.
 
 - `scripts/fetch_nfrs.py` — fetch + cache + fingerprint the upstream doc.
 - `scripts/split_sections.py` — split the doc into per-section chunks +
-  parse applicability metadata.
+  parse applicability metadata (MFN 2.4+ bilingual format only).
 - `references/nfr-source.md` — bundled snapshot of the NFR document used
   as offline fallback. Re-bundling on plugin updates is fine; the
   fingerprint in the report will reveal if a stale snapshot was used.

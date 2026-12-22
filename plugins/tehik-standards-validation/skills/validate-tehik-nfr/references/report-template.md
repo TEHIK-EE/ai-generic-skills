@@ -10,7 +10,7 @@ the user-facing audit report. Replace `{{...}}` placeholders during assembly.
 **Date:** {{AUDIT_DATE}}
 **Project root:** `{{PROJECT_ROOT}}`
 **Application type:** {{APP_TYPE_HUMAN}} (`{{APP_TYPE}}`)
-**NFR document:** [{{NFR_SOURCE_URL}}]({{NFR_SOURCE_URL}})
+**NFR document:** MFN {{NFR_VERSION}}, [{{NFR_SOURCE_URL}}]({{NFR_SOURCE_URL}})
 **NFR document fingerprint:** sha256 `{{NFR_SOURCE_SHA}}`
 **NFR provenance:** {{NFR_PROVENANCE}} (`live` = freshly downloaded, `cached` =
 local cache, `bundled` = snapshot shipped with the skill)
@@ -18,8 +18,8 @@ local cache, `bundled` = snapshot shipped with the skill)
 
 ## Executive summary
 
-{{TOTAL_NFRS}} requirements across 12 sections. Section 1 is intentionally
-**out of scope** for this skill (see below); the audit covers sections 2-12.
+{{TOTAL_NFRS}} requirements in sections 2-12. Section 1 is the document
+introduction and holds no requirements (see below).
 
 | Verdict | Count | % of audited |
 |---------|------:|-------------:|
@@ -31,19 +31,15 @@ local cache, `bundled` = snapshot shipped with the skill)
 
 {{TOP_FAILURES_BLURB}}
 
-## Section 1: Compliance with general standards (out of scope)
+## Section 1: Document introduction (not audited)
 
-This skill **does not audit section 1**. Those requirements depend on
-external standards (X-Road, OWASP ASVS, WCAG 2.2, IT Profile of the Ministry
-of Social Affairs, e-Government CFR, RIA cryptographic guidance, EMTAK
-classification, ADS address service, Veera design system, RFC 5322, etc.)
-and require dedicated tooling, human review, or third-party testing that is
-out of reach of a static repository audit.
+Section 1 of the MFN describes the document itself (purpose, scope, terms,
+related documents, responsibility for compliance, language). It contains no
+requirements, so this skill does not audit it. The items frame how the audit
+results are used. The Estonian text of the MFN is authoritative, the English
+translation is informative.
 
-The requirements that fall under section 1 — and that you must verify
-out-of-band — are listed below.
-
-{{SECTION_1_NFR_LIST}}
+{{SECTION_1_ITEMS_LIST}}
 
 ## Section findings
 
@@ -64,7 +60,7 @@ For each audited section (2 through 12), emit:
 top failures or surprises — useful for skim readers, but never a
 substitute for the per-NFR list below>
 
-### NFR <N>.1 — <one-line summary of the requirement>
+### NFR <id> — <one-line summary of the requirement>
 - **Status:** PASS | FAIL | PARTIAL | NOT_APPLICABLE | INSUFFICIENT_INFO
 - **Confidence:** HIGH | MEDIUM | LOW
 - **Evidence:**
@@ -73,9 +69,10 @@ substitute for the per-NFR list below>
 - **Recommendation:** <only when status is not PASS>
 - **Notes:** <optional, only if a caveat is worth surfacing>
 
-### NFR <N>.2 — …
+### NFR <id> — …
 
-(repeat for every NFR row in section <N>, in order, with no gaps)
+(repeat for every NFR row in section <N>, in order, with no gaps;
+`<id>` is the requirement number, e.g. `4.6` or `5.3.1`)
 ```
 
 Replace `{{SECTION_FINDINGS_BLOCKS}}` with all eleven section blocks
@@ -87,7 +84,7 @@ headings; missing ones will cause the run to be flagged incomplete.
 ## Critical issues (rolled up)
 
 The items below are the FAIL verdicts pulled out of every section, ordered
-by section number. Each entry references the matching `### NFR <N>.<n>`
+by section number. Each entry references the matching `### NFR <id>`
 block above (which lives in the same document).
 
 {{CRITICAL_ISSUES_LIST}}
@@ -110,7 +107,8 @@ checklist for the test phase, deployment review, or contract verification.
   short pre-flight fact sheet about this project, so context size remained
   manageable regardless of project size.
 - The application type was determined as `{{APP_TYPE}}` ({{APP_TYPE_SOURCE}}).
-  NFRs that did not list this application type as in-scope were marked
+  Every NFR applies to custom development. For a box (COTS) product, NFRs
+  without a `V` in the "Applies to box products" column were marked
   `NOT_APPLICABLE` automatically.
 - Verdicts are: `PASS`, `FAIL`, `PARTIAL`, `NOT_APPLICABLE`,
   `INSUFFICIENT_INFO`. The latter is reserved for requirements that cannot be
@@ -129,6 +127,7 @@ checklist for the test phase, deployment review, or contract verification.
 | Audit completed at | {{AUDIT_COMPLETED}} |
 | Subagents dispatched | {{SUBAGENT_COUNT}} (sections 2-12) |
 | Total NFRs evaluated | {{COUNT_AUDITED}} |
+| NFR document version | {{NFR_VERSION}} |
 | NFR document URL | {{NFR_SOURCE_URL}} |
 | NFR document sha256 | `{{NFR_SOURCE_SHA}}` |
 | NFR document provenance | {{NFR_PROVENANCE}} |

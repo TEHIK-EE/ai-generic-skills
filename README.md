@@ -97,3 +97,5 @@ Then run `/reload-plugins` to apply the changes.
 | --- | --- |
 | `validate-tehik-nfr` | Validate a project against TEHIK's non-functional requirements. Fans out NFR sections across parallel subagents and produces a per-requirement Markdown audit report. |
 | `validate-tehik-it-profile` | Validate a project's technology stack against the TEHIK IT Profile (preferred / acceptable / forbidden tech). Fans out per technology layer and produces a per-component Markdown audit report. |
+
+Source documents are the published copies on GitHub: [TEHIK-EE/mitte-funktsionaalsed-nouded](https://github.com/TEHIK-EE/mitte-funktsionaalsed-nouded) (MFN 2.4 or later) and [TEHIK-EE/infotehnoloogiline-profiil](https://github.com/TEHIK-EE/infotehnoloogiline-profiil) (IT Profile 4.x). Each skill downloads the current `main` version and falls back to a bundled snapshot when offline. The report records which copy was used.

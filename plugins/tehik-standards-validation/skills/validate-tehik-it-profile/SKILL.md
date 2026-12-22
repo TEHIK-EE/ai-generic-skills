@@ -9,11 +9,15 @@ Audit a software project against the TEHIK IT Profile and produce a Markdown
 report with per-component verdicts.
 
 The upstream document lives at:
-**https://raw.githubusercontent.com/TEHIK-EE/infotehnoloogiline-profiil/refs/heads/main/IT-profiil.en.md**
+**https://raw.githubusercontent.com/TEHIK-EE/infotehnoloogiline-profiil/refs/heads/main/IT-profiil.md**
 
-It is one large 5-column compatibility matrix (Component | Preferred |
-Acceptable | Do not select | Comments) grouped into six technology layers
-plus a hardware-standard appendix. Trying to evaluate the whole matrix in
+It is the published copy of the IT Profile (version 4.1 at the time of
+writing). The document is bilingual: Estonian text with the English
+translation in parentheses or in a parallel column. Its core is one large
+5-column compatibility matrix (Component | Preferred | Acceptable | Do not
+select | Comments) grouped into six technology layers, surrounded by general
+provisions, selection principles, a server hardware standard and an AI
+Profile. Trying to evaluate the whole matrix in
 one context window is a context-rot disaster, so this skill fans the work
 out: one subagent per layer, run in parallel, each handed only its own
 slice of the document plus a pre-flight fact sheet about the project.
@@ -43,7 +47,7 @@ slice of the document plus a pre-flight fact sheet about the project.
 
 ## Sections that are intentionally out of scope
 
-Three parts of the upstream document **must not** be audited — they cannot
+Four parts of the upstream document **must not** be audited — they cannot
 be verified from source code:
 
 1. **Servers — Hardware standard.** Physical-hardware requirements
@@ -53,8 +57,18 @@ be verified from source code:
    principles ("prefer open standards", "minimise component diversity",
    etc.) that apply to the project as a whole, not to any individual
    component.
-3. **General governance.** Three top-level points about how the IT Profile
-   itself is updated and approved by the TEHIK architectural council.
+3. **General governance.** Four top-level points: the goals of the IT
+   Profile, deviations for box products, the annual review by the TEHIK
+   architectural council, and licence type and governance model as
+   technology selection criteria.
+4. **AI Profile.** Organisation-level rules for AI tools: which chat
+   assistants, coding agents, API platforms and model providers are
+   allowed, restrictions, data protection, logging and compliance. Most of
+   it concerns how people use AI tools, not what the repository contains.
+   If the pre-flight intel finds an AI model integration in the project
+   (an LLM SDK or a model endpoint), name it in a note under the AI
+   Profile block so the reader can check it against the API platform,
+   provider and restriction rows.
 
 The skill **must** surface these in the final report under explicit
 "out of scope — verify out-of-band" blocks rather than silently dropping
@@ -131,8 +145,8 @@ Capture, where present:
 - **Container / deployment** (`Dockerfile`, `docker-compose.yml`, helm
   charts, k8s manifests, terraform, ansible). Helm is preferred for live;
   Argo CD needs coordination.
-- **Test runners** (Selenium / Selenide preferred; Cypress / Playwright
-  need coordination).
+- **Test runners** (Playwright preferred; Selenium / Selenide acceptable
+  for existing suites; Cypress needs coordination).
 - **Server / image base** if visible (Dockerfile FROM clause, base image
   tag), to inform the Server OS verdict.
 - **Repository hint about app type** (presence of UI source, public-facing
@@ -142,8 +156,8 @@ Format the fact sheet as ~10-30 lines of bullet points. Save it to the
 audit's working directory so each subagent prompt can embed it verbatim.
 
 There is **no app-type confirmation step** in this skill. Unlike the NFR
-skill, the IT Profile matrix has no Self-service / Websites / COTS
-applicability columns — applicability is decided per-component by the
+skill, the IT Profile matrix has no box-product (COTS) applicability
+column — applicability is decided per-component by the
 subagent based on what the project actually uses. Don't ask the user to
 pick an app type; it would not change the audit.
 
@@ -179,8 +193,17 @@ proceed with whatever was parsed.
 
 The manifest also carries an `out_of_scope` block extracted from the
 document: the Servers hardware standard items, the selection principles,
-and the General governance points. Pass them through to the final report
-without trying to score them.
+the General governance points and the AI Profile rows. Pass them through to
+the final report without trying to score them.
+
+Component and layer names in the JSON (`name`, `title`) are the English
+names taken from the parentheses of the bilingual matrix cell. The original
+cell text is kept in `name_bilingual` / `title_bilingual`. Choice cells and
+footnotes are copied as they are (footnotes carry both languages).
+
+If the script exits with `ERROR: ... not in the IT Profile 4.x bilingual
+format`, the fetched file is an older or restructured document: stop and
+tell the user.
 
 ## Step 4: Dispatch subagents
 
@@ -223,7 +246,9 @@ all of that layer's components, so the gap is visible.
 3. Build the out-of-scope blocks from `manifest.json` → `out_of_scope`:
    - **Servers hardware standard** — list each item verbatim.
    - **Selection principles** — list each verbatim.
-   - **General governance** — list each verbatim.
+   - **General governance** — list each verbatim, with nested items.
+   - **AI Profile** — list each row as `<category>: <English text>`, plus
+     the AI integration note from the pre-flight intel when there is one.
 4. Roll up critical issues: every FORBIDDEN and UNAPPROVED verdict, in
    component-id order. These are the IT Profile violations.
 5. Roll up coordination items: every NEEDS_COORDINATION verdict, with the
@@ -286,24 +311,24 @@ single source of truth for the audit. That means:
 Concrete shape per audited component (matches what the subagent wrote):
 
 ```
-### 4.2 — Relational DBMS
-- **Status:** ACCEPTABLE
-- **Project uses:** MariaDB (`docker-compose.yml:14`, `application.yml:7`)
+### 3.1 — Application framework
+- **Status:** NEEDS_COORDINATION
+- **Project uses:** Quarkus (`pom.xml:41`, `src/main/resources/application.properties:3`)
 - **Matrix says:**
-  - Preferred: PostgreSQL
-  - Acceptable: MariaDB (must be coordinated with TEHIK architect)
-  - Do not select: MS SQL Server, Oracle DB, Sybase
+  - Preferred: Spring, Spring boot
+  - Acceptable: Quarkus (must be coordinated with TEHIK architect)
+  - Do not select: Micronaut, C#, .Net, .Net Framework, ASP.NET, Entity Framework Core
 - **Confidence:** HIGH
 - **Evidence:**
-  - `docker-compose.yml:14` — `image: mariadb:10.11`
-  - `application.yml:7` — `driver-class-name: org.mariadb.jdbc.Driver`
-- **Recommendation:** Document coordination with the TEHIK architectural
-  council for the use of MariaDB, per footnote [1] in the Acceptable
-  column. PostgreSQL is the Preferred alternative.
+  - `pom.xml:41` — `<artifactId>quarkus-bom</artifactId>`
+  - `src/main/resources/application.properties:3` — `quarkus.http.port=8080`
+- **Recommendation:** Document coordination with the TEHIK architect for
+  the use of Quarkus, per footnote [2] in the Acceptable column. Spring
+  Boot is the Preferred alternative.
 ```
 
-The Servers / selection-principles / general-governance out-of-scope
-sections stay their own dedicated blocks with each item listed verbatim —
+The Servers / selection-principles / general-governance / AI Profile
+out-of-scope sections stay their own dedicated blocks with each item listed verbatim —
 the same level of inlining (no fragment file references).
 
 ### Step 7: Verify the report is complete, then clean up
@@ -400,7 +425,8 @@ than mixing old and new findings.
 - `scripts/fetch_it_profile.py` — fetch + cache + fingerprint the upstream
   doc.
 - `scripts/split_layers.py` — split the matrix into per-layer chunks +
-  parse the choice cells, footnote markers, and out-of-scope blocks.
+  parse the choice cells, footnote markers, and out-of-scope blocks
+  (IT Profile 4.x bilingual format only).
 - `references/it-profile-source.md` — bundled snapshot of the IT Profile
   used as offline fallback. Re-bundling on plugin updates is fine; the
   fingerprint in the report will reveal if a stale snapshot was used.

@@ -4,14 +4,14 @@ Fetch the TEHIK NFR document, with cache + bundled-snapshot fallback.
 
 Resolution order:
   1. If --refresh OR cache is missing/older than --max-age-hours: try live download.
-  2. Otherwise use the cached copy at ~/.cache/tehik-nfrs/nfrs.md.
+  2. Otherwise use the cached copy at ~/.cache/tehik-nfrs/mfn.md.
   3. If both fail, fall back to the snapshot bundled at references/nfr-source.md.
 
 Prints a single JSON object to stdout describing what was loaded so the
 orchestrator can record provenance in the audit report:
 
   {
-    "path": "/abs/path/to/nfrs.md",
+    "path": "/abs/path/to/mfn.md",
     "url": "https://raw.githubusercontent.com/...",
     "source": "live" | "cached" | "bundled",
     "fetched_at": "2026-05-08T10:23:14Z",
@@ -36,7 +36,7 @@ import urllib.request
 
 UPSTREAM_URL = (
     "https://raw.githubusercontent.com/TEHIK-EE/mitte-funktsionaalsed-nouded/"
-    "refs/heads/main/mittefunktsionaalsed-nouded.en.md"
+    "refs/heads/main/mittefunktsionaalsed-nouded.md"
 )
 DEFAULT_CACHE_DIR = pathlib.Path(
     os.environ.get("TEHIK_NFR_CACHE_DIR")
@@ -94,7 +94,7 @@ def main() -> int:
     p.add_argument("--url", default=UPSTREAM_URL)
     args = p.parse_args()
 
-    cache_file = args.cache_dir / "nfrs.md"
+    cache_file = args.cache_dir / "mfn.md"
     age = cache_age_hours(cache_file)
     cache_is_fresh = age is not None and age <= args.max_age_hours
 

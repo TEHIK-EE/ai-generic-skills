@@ -4,14 +4,14 @@ Fetch the TEHIK IT Profile document, with cache + bundled-snapshot fallback.
 
 Resolution order:
   1. If --refresh OR cache is missing/older than --max-age-hours: try live download.
-  2. Otherwise use the cached copy at ~/.cache/tehik-it-profile/it-profile.md.
+  2. Otherwise use the cached copy at ~/.cache/tehik-it-profile/it-profiil.md.
   3. If both fail, fall back to the snapshot bundled at references/it-profile-source.md.
 
 Prints a single JSON object to stdout describing what was loaded so the
 orchestrator can record provenance in the audit report:
 
   {
-    "path": "/abs/path/to/it-profile.md",
+    "path": "/abs/path/to/it-profiil.md",
     "url": "https://raw.githubusercontent.com/...",
     "source": "live" | "cached" | "bundled",
     "fetched_at": "2026-05-08T10:23:14Z",
@@ -36,7 +36,7 @@ import urllib.request
 
 UPSTREAM_URL = (
     "https://raw.githubusercontent.com/TEHIK-EE/infotehnoloogiline-profiil/"
-    "refs/heads/main/IT-profiil.en.md"
+    "refs/heads/main/IT-profiil.md"
 )
 DEFAULT_CACHE_DIR = pathlib.Path(
     os.environ.get("TEHIK_IT_PROFILE_CACHE_DIR")
@@ -94,7 +94,7 @@ def main() -> int:
     p.add_argument("--url", default=UPSTREAM_URL)
     args = p.parse_args()
 
-    cache_file = args.cache_dir / "it-profile.md"
+    cache_file = args.cache_dir / "it-profiil.md"
     age = cache_age_hours(cache_file)
     cache_is_fresh = age is not None and age <= args.max_age_hours
 
