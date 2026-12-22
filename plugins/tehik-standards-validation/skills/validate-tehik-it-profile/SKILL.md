@@ -168,6 +168,9 @@ Every subagent starts from this sheet, so one wrong line misleads all of them:
 - Take each fact from the code or the configuration and add its `file:line`.
   Open the file, a listing from git history or a README is not enough.
 - When only the README says it, write "README says" in front of it.
+- When the pipeline includes CI templates from another repository, write the
+  included ref, and the commit of the copy in the project when it is known
+  (`git submodule status`).
 - State facts, not verdicts, and leave out what you did not check.
 - Do not write secret values or personal data.
 
@@ -243,7 +246,8 @@ For each parsed layer (typically layers 1 through 6):
    `<workdir>/intel.md`. Resolve `{{COMMON_RULES_PATH}}`
    to the absolute path of
    `${CLAUDE_PLUGIN_ROOT}/references/auditor-common.md` so the subagent
-   receives a concrete path it can `Read`.
+   receives a concrete path it can `Read`, and `{{CITATION_CHECK_PATH}}` to
+   `${CLAUDE_PLUGIN_ROOT}/scripts/check_citations.py`.
 3. Spawn one Agent in the same message per layer, all in parallel.
    Use
    `subagent_type: tehik-standards-validation:it-profile-layer-auditor`
@@ -482,6 +486,8 @@ than mixing old and new findings.
   shared with the sibling skill.
 - `${CLAUDE_PLUGIN_ROOT}/references/verdict-review.md` — how the orchestrator
   reviews the verdicts, shared with the sibling skill.
+- `${CLAUDE_PLUGIN_ROOT}/scripts/check_citations.py` — checks that every cited
+  file and line exists, used by the auditors and by the orchestrator.
 
 ## Sibling skill
 

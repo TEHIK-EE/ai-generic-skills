@@ -20,10 +20,16 @@ caught here.
    blocks.
 4. **Corrected facts:** when an auditor reports that the fact sheet is wrong,
    check the fact, then search every findings file for it.
-5. **Every citation, mechanically:** with a short script, extract each
-   `path:line` from all findings files and check that the file exists under the
-   project root and has that many lines. Open the block of every citation that
-   fails, whatever its verdict.
+   A correction can be wrong too, e.g. when the auditor saw only an old copy of a
+   shared CI template.
+5. **Every citation, mechanically:** run
+   `python3 <plugin-root>/scripts/check_citations.py --root <project-root> <workdir>/findings`.
+   Open the block of every citation with a problem, whatever its verdict. Skip
+   the lines that are images, hosts or other values.
+6. **Evidence from shared CI templates:** when the pipeline includes templates by
+   branch or tag and you can read that repository, compare the copy in the
+   project with the included ref. Say in a reviewer note what differs. If you
+   cannot read it, say that the copy may be out of date.
 
 ## How to review one block
 
@@ -32,8 +38,11 @@ Open the cited lines in the project. Do not judge from the text of the block.
 - For a verdict about something missing there are no lines to open: repeat the
   search yourself, hidden files included.
 - The file and line exist and say what the block claims.
-- The build, the pipeline, the deployment or the application uses the file.
-- The evidence is inside the project root.
+- The build, the pipeline, the deployment or the application uses the file. A
+  README or another guide alone does not show use.
+- The evidence is inside the project root. The only exception is the included CI
+  ref in item 6 above: cite it as `<repo>@<ref>:<path>:<line>` in the reviewer
+  note, and give a reviewer verdict when it changes the result.
 - The verdict follows from the evidence and the auditor rules.
 
 Then search **all** findings files, not only the reviewed blocks, for secret

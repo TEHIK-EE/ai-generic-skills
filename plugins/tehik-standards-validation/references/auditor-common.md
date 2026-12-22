@@ -80,16 +80,49 @@ When something is not in this project:
   `INSUFFICIENT_INFO` and name the library. For a public framework or starter
   (e.g. Spring Boot) rate its documented default instead.
 - **Built elsewhere but packaged here** (e.g. a front end): rate the technology
-  only when a file here names it. An artifact name alone does not.
+  only when a build, configuration or deployment file here names it. An artifact
+  name or a README does not.
+
+**Something visible, the rest elsewhere:** `INSUFFICIENT_INFO` is for a verdict
+that nothing here decides. When the project's own files already show a gap in a
+requirement, rate the gap (`PARTIAL` or `FAIL` in an NFR audit) and name in
+`Notes:` what to check elsewhere.
+
+**Shared CI templates.** A pipeline often includes templates from another
+repository by branch or tag, while the project holds a copy of that repository,
+e.g. as a submodule. The copy can be older than what the pipeline runs.
+
+- When the pipeline runs the copy itself (a local include), or the included ref
+  is known to be the same commit, rate it normally.
+- Otherwise rate what the copy shows with at most `MEDIUM` confidence, and name
+  the included ref in `Notes:`.
+- When the pipeline includes that repository by a ref that is not known to be the
+  same commit, and a job is missing from the project's own CI files and from the
+  copy, or the copy has it but nothing includes it, the pipeline may still run
+  it. If the verdict depends on the job, use `INSUFFICIENT_INFO` and name the ref
+  to check. If the fact sheet lists the job, that is not a fact sheet error.
 
 ## The fact sheet is a starting point
 
 The project intel in your dispatch prompt saves you a search, but it can be
 wrong. Before a verdict depends on a fact from it, open the file and confirm
 it. If the fact is wrong, use what the code shows, and start the summary you
-return with `Fact sheet correction:` and the `file:line` evidence. The same
-applies to a `README`: it shows what someone intended, the code and the
-configuration show what is true.
+return with `Fact sheet correction:` and the `file:line` evidence. An older copy
+of a shared CI template cannot prove the sheet wrong (see "Shared CI templates"):
+put the difference in `Notes:` instead.
+
+**Documentation alone does not prove use.** A README or another guide shows what
+someone intended, the code and the configuration show what is true. When only
+documentation says that the project uses something:
+
+- It is expected in this project (see "Project boundary") and it is missing: the
+  requirement is not met.
+- The code shows another technology doing the job: rate that one, and put the
+  claim of the document in `Notes:`.
+- Otherwise: `INSUFFICIENT_INFO`. Quote the document and name the place to check.
+
+When a requirement asks for documentation, the document is the evidence for that
+part of the requirement only.
 
 ## Is it in use?
 
@@ -122,8 +155,8 @@ For every non-trivial verdict you emit:
 
 - Cite **concrete `file:line` references** with the path from the project root
   (`dev-scripts/ci/test.yml:12`, not `test.yml:12`), not vague pointers like
-  "mentioned in the config" or "seen in tests". The orchestrator's
-  aggregation step assumes you wrote real paths.
+  "mentioned in the config" or "seen in tests". Write the full path every
+  time, also when you repeat a file in the same block or in `Notes:`.
 - If a project has many matches for a pattern (50 logging calls, 30
   imports of the same library), sample **3-5 representative ones** and
   say so explicitly ("sampled 3 of ~30 call sites in `src/api/`"). Do
@@ -169,7 +202,15 @@ you complete the audit:
 2. Use the output format defined in your agent's system prompt
    verbatim. The orchestrator finds and counts the blocks by their headings, so
    drift breaks the report.
-3. Return a one-paragraph summary to the orchestrator with:
+3. Run the citation check command from your dispatch prompt.
+   For each problem open the file, find the right line and correct the findings
+   file. If you cannot find the line, the evidence is not there: reconsider the
+   verdict. If a verdict changes, update its status, recommendation and the
+   verdict counts. Run the check again after corrections. An image, a host
+   with a port or another value that is not a citation can stay. No citations at
+   all is fine when no block has file evidence, do not add any for the sake of
+   the check.
+4. Return a one-paragraph summary to the orchestrator with:
    - The absolute path you wrote to.
    - The number of items audited.
    - The verdict counts in the agent's vocabulary.

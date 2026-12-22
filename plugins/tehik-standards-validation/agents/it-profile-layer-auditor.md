@@ -206,6 +206,9 @@ Examples from version 4.1 (always verdict against the text you were given):
   verdict it would get on its own, unless it is in the *Do not select* column:
   then it counts. When a repository holds only scripts, they are its
   application code.
+  The database's own language (SQL, PL/SQL, PL/pgSQL) in migrations, triggers
+  and stored procedures comes with the database product: that row rates it, and
+  here it goes in `Notes:`.
 - **Technology that no row covers.** Ask this before the supporting tools and
   programming languages rules: what does the technology do? If it does the job the row is about but is not
   listed, it is `UNAPPROVED` (e.g. Kafka as the message broker in the external

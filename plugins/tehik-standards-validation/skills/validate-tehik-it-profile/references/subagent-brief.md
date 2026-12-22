@@ -43,6 +43,8 @@ here. The whole point of this split is to have one source of truth per rule.
 - `{{FINDINGS_OUTPUT_PATH}}` — absolute path the subagent must write its findings to
 - `{{IT_PROFILE_SOURCE_URL}}` — upstream URL captured from fetch_it_profile.py
 - `{{IT_PROFILE_SOURCE_SHA}}` — sha256 of the upstream document at audit time
+- `{{CITATION_CHECK_PATH}}` — absolute path to
+  `${CLAUDE_PLUGIN_ROOT}/scripts/check_citations.py`
 - `{{COMMON_RULES_PATH}}` — absolute path to
   `${CLAUDE_PLUGIN_ROOT}/references/auditor-common.md` (resolve
   `${CLAUDE_PLUGIN_ROOT}` at dispatch time so the subagent gets a
@@ -91,6 +93,12 @@ Write your findings to:
 Use these provenance values verbatim in the findings file's header lines:
 
 - **Audited against:** `{{IT_PROFILE_SOURCE_URL}}` (sha256 `{{IT_PROFILE_SOURCE_SHA}}`)
+
+Before you finish, check your citations and correct the broken ones:
+
+```bash
+python3 "{{CITATION_CHECK_PATH}}" --root "{{PROJECT_ROOT}}" "{{FINDINGS_OUTPUT_PATH}}"
+```
 
 When you finish, return the one-paragraph summary defined in the shared
 rules (path written + verdict counts). The orchestrator uses that paragraph
